@@ -1,0 +1,10 @@
+{
+  "network": "mainnet",
+  "chainId": "gnoland-1",
+  "chainName": "Mainnet",
+  "rpcUrl": "https://rpc.gno.land:443",
+  "realmPath": "gno.land/r/<deployer g1 address>/flick",
+  "serverUrl": "https://<mainnet api domain>",
+  "gnowebUrl": "https://gno.land",
+  "rpcProxy": false
+}

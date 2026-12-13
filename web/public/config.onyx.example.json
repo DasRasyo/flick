@@ -1,0 +1,10 @@
+{
+  "network": "onyx",
+  "chainId": "onyx-1",
+  "chainName": "Onyx testnet",
+  "rpcUrl": "https://rpc.latest.testnets.gno.land:443",
+  "realmPath": "gno.land/r/<deployer g1 address>/flick",
+  "serverUrl": "https://<onyx api domain>",
+  "gnowebUrl": "https://onyx.testnets.gno.land",
+  "rpcProxy": false
+}

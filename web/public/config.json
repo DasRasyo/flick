@@ -1,0 +1,21 @@
+{
+  "network": "dev",
+  "chainId": "dev",
+  "chainName": "Flick local dev",
+  "rpcUrl": "http://127.0.0.1:26657",
+  "realmPath": "gno.land/r/test/flick",
+  "serverUrl": "http://127.0.0.1:8787",
+  "gnowebUrl": "http://127.0.0.1:8888",
+  "rpcProxy": false,
+  "demoClaim": {
+    "chainId": "dev",
+    "realmPath": "gno.land/r/test/flick",
+    "height": 55,
+    "hash": "42BB327079E35CB94EDBD378D0C09B8805CD2D1156E4917F6786568A7F0F8B20",
+    "id": "13",
+    "amount": "1500000",
+    "to": "g1gxt7vmpdhzgfg9gvzkpvyxmd4shaw58tdh7snu",
+    "relayer": "g10mkxrjps603akwk7rexceky7779u7r5pznj4t9",
+    "startBalance": "0"
+  }
+}

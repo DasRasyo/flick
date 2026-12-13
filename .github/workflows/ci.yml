@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  realm:
+    name: realm (gno test, gno v1.8.0)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: flick
+      - uses: actions/checkout@v4
+        with:
+          repository: gnolang/gno
+          ref: v1.8.0
+          path: gno
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: gno/go.mod
+          cache-dependency-path: gno/go.sum
+      - name: Install the gno CLI
+        working-directory: gno
+        run: go install ./gnovm/cmd/gno
+      - name: Test realm and deployment scripts
+        working-directory: flick
+        env:
+          GNOROOT: ${{ github.workspace }}/gno
+        run: |
+          scripts/test-realm.sh -v
+          scripts/test-deploy.sh
+
+  server:
+    name: server (typecheck, test, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: node --import tsx ../scripts/test-amounts.ts
+      - run: node --import tsx ../scripts/test-text.ts
+      - run: npm test
+      - run: npm run build
+
+  web:
+    name: web (test, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build

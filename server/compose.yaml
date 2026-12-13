@@ -1,0 +1,53 @@
+# Run with a separate project name for each chain. See docs/operations.md.
+x-service: &base
+  build: .
+  restart: unless-stopped
+  stop_grace_period: 60s
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+  tmpfs: ["/tmp:rw,nosuid,nodev,noexec,size=32m"]
+  logging:
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  signer:
+    <<: *base
+    command: ["node", "dist/signer.js"]
+    env_file: .env.signer
+    environment:
+      ATTESTER_SOCKET: /run/flick/attester.sock
+      GNOKEY_HOME: /keys
+      DB_PATH: /data/budget.sqlite
+    volumes:
+      - ./keybases/attester:/keys
+      - budget:/data
+      - ipc:/run/flick
+    healthcheck:
+      test: ["CMD", "node", "--input-type=module", "-e", "import {SignerClient} from './dist/signer-ipc.js'; const e=process.env; const s=await new SignerClient(e.ATTESTER_SOCKET,e.CHAIN_ID+'/'+e.REALM_PATH).status(); process.exit(s.address ? 0 : 1)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+  api:
+    <<: *base
+    env_file: .env.api
+    depends_on:
+      signer:
+        condition: service_started
+    environment:
+      ATTESTER_SOCKET: /run/flick/attester.sock
+      GNOKEY_HOME: /keys
+      DB_PATH: /data/flick.sqlite
+      HOST: 0.0.0.0
+      PORT: 8787
+    volumes:
+      - ./keybases/relayer:/keys
+      - data:/data
+      - ipc:/run/flick:ro
+    ports: ["127.0.0.1:${FLICK_PORT:-8787}:8787"]
+volumes:
+  data:
+  budget:
+  ipc:

@@ -1,0 +1,38 @@
+{
+  "name": "flick-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Flick server: link relayer, keeper and Discord/Telegram bots for the Flick realm on Gno.land",
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/main.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node --env-file-if-exists=.env dist/main.js",
+    "signer": "node --env-file-if-exists=.env.signer dist/signer.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:it": "FLICK_IT=1 vitest run test/integration.it.test.ts",
+    "discord:register": "node --env-file-if-exists=.env --import tsx src/discord/register.ts"
+  },
+  "dependencies": {
+    "@fastify/cors": "^11.4.3",
+    "@fastify/helmet": "^13.2.1",
+    "@fastify/rate-limit": "^11.3.0",
+    "@scure/base": "^2.5.1",
+    "better-sqlite3": "^13.2.0",
+    "discord.js": "^14.28.1",
+    "fastify": "^5.12.9",
+    "grammy": "^1.48.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^22.20.8",
+    "tsx": "^4.23.15",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

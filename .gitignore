@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.env
+*.sqlite
+*.sqlite-*
+.DS_Store
+coverage/
+tools/testsigs/testsigs
+.devkeys/
+.vercel/
+.wrangler/
+server/.env*
+!server/.env.example
+web/public/config.onyx.json
+web/public/config.mainnet.json
+server/keybases/

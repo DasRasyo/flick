@@ -1,0 +1,17 @@
+# key id recipient
+1 100 bob
+2 100 bob
+1 110 bob
+3 120 bob
+4 130 bob
+5 140 bob
+# keys only needed for their public key
+6 0 bob
+7 0 bob
+8 0 bob
+9 0 bob
+10 0 bob
+11 0 bob
+12 0 bob
+13 0 bob
+14 0 bob

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 438" width="560" height="438" fill="none">
+  <title>A golden Flick coin flying out of an open coral envelope</title>
+  <defs>
+    <linearGradient id="paper" x2=".3" y2="1"><stop stop-color="#fffefa"/><stop offset="1" stop-color="#ffe5ba"/></linearGradient>
+    <linearGradient id="face" x2=".6" y2="1"><stop stop-color="#fff495"/><stop offset=".5" stop-color="#ffce36"/><stop offset="1" stop-color="#ffad0a"/></linearGradient>
+    <linearGradient id="flap" x2=".2" y2="1"><stop stop-color="#ff8861"/><stop offset="1" stop-color="#ff4826"/></linearGradient>
+    <linearGradient id="left" x1="0" x2="1" y1=".5" y2="0"><stop stop-color="#ff643a"/><stop offset="1" stop-color="#ff391a"/></linearGradient>
+    <pattern id="screen" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#75190a" opacity=".55"/></pattern>
+    <path id="star" d="M0-22Q3-3 18 0Q3 3 0 22Q-3 3-18 0Q-3-3 0-22Z"/>
+    <path id="tick" d="M0-71v5" stroke-width="2.4"/>
+    <g id="quarter"><use href="#tick"/><use href="#tick" transform="rotate(10)"/><use href="#tick" transform="rotate(20)"/><use href="#tick" transform="rotate(30)"/><use href="#tick" transform="rotate(40)"/><use href="#tick" transform="rotate(50)"/><use href="#tick" transform="rotate(60)"/><use href="#tick" transform="rotate(70)"/><use href="#tick" transform="rotate(80)"/></g>
+  </defs>
+  <g stroke="#211e25" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.2">
+    <path d="M28 325C130 373 121 252 73 279S111 393 258 355C417 313 553 207 508 155C481 124 432 180 483 187C525 193 550 130 521 71" stroke="#b85835" stroke-width="2.6" stroke-dasharray="7 10"/>
+    <path d="m509 96 12-26 24 17" stroke="#b85835" stroke-width="3.5"/>
+    <path d="M106 217 44 231m73-39-34 8m28 41-40 9" stroke="#f55729" stroke-width="5"/>
+    <use href="#star" transform="translate(106 120) rotate(-8)" fill="#ffbd1c"/>
+    <use href="#star" transform="translate(207 46) scale(.6)" fill="#ff744b"/>
+    <use href="#star" transform="translate(481 323) scale(1.24)" fill="#ffca2c"/>
+    <use href="#star" transform="translate(512 353) scale(.53)" fill="#ff7648"/>
+    <g transform="rotate(-11 278 243)">
+      <path d="M126 192Q126 184 139 177L269 92Q284 83 299 93L433 183Q443 189 443 205V371Q443 390 424 390H148Q126 390 126 370Z" fill="#211e25" transform="translate(5 8)"/>
+      <path d="M126 192Q126 184 139 177L269 92Q284 83 299 93L433 183Q443 189 443 205V371Q443 390 424 390H148Q126 390 126 370Z" fill="#ff7045"/>
+      <path d="M132 190 273 105Q284 98 296 105L436 193 302 305H229Z" fill="#a93927" stroke="none"/>
+      <g transform="rotate(5 284 213)">
+        <rect x="159" y="128" width="246" height="186" rx="12" fill="url(#paper)"/>
+        <path d="M175 155h48m-48 11h29m158 63h22m-42 11h42" stroke="#e3b587" stroke-width="4"/>
+      </g>
+      <g transform="translate(303 115) rotate(21)">
+        <circle cx="-7" cy="8" r="83" fill="#de8012"/>
+        <path d="m-86 31 8-3m-4 15 10-4m-4 15 10-6m-3 15 10-8m-1 16 9-10m1 17 9-12m3 19 7-15m6 18 4-15m8 18 3-14m9 14 1-15m11 14-1-15m13 13-3-13" stroke-width="2"/>
+        <circle r="83" fill="url(#face)"/>
+        <path d="M-71-26A76 76 0 0 1 19-74" stroke="#fff4bc" stroke-width="6"/>
+        <g stroke="#905211"><use href="#quarter"/><use href="#quarter" transform="rotate(90)"/><use href="#quarter" transform="rotate(180)"/><use href="#quarter" transform="rotate(270)"/></g>
+        <circle r="60" fill="#ffb321" stroke="#a35c0e" stroke-width="2.5"/>
+        <path d="M-56 2a56 56 0 0 1 109-20" stroke="#e5910e" stroke-width="5"/>
+        <path d="M-45 32A55 55 0 0 0 54 7" stroke="#ffea6c" stroke-width="5"/>
+        <path d="M-21-33H29L26-17H-3V-5H19L16 11H-3V35H-21Z" fill="#9d5105" transform="translate(-2 4)"/>
+        <path d="M-21-33H29L26-17H-3V-5H19L16 11H-3V35H-21Z" fill="#fff7ba"/>
+      </g>
+      <path d="M126 193 285 291 443 193V371Q443 390 424 390H148Q126 390 126 370Z" fill="url(#left)"/>
+      <path d="M442 203 302 294 435 377Q443 377 443 361Z" fill="url(#screen)" stroke="none"/>
+      <path d="M131 382 268 282Q285 270 302 282L437 383Q433 390 423 390H149Q137 390 131 382Z" fill="url(#flap)"/>
+      <path d="M154 375 271 288Q284 279 298 288L408 370" stroke="#ffad83" stroke-width="2" stroke-dasharray="7 7"/>
+      <path d="M133 208 247 278m190-70-115 70" stroke="#ffab85" stroke-width="2.5"/>
+      <circle cx="285" cy="301" r="31" fill="#211e25"/>
+      <circle cx="284" cy="297" r="30" fill="#bcf3cb"/>
+      <path d="m271 296 9 10 18-19" stroke-width="6"/>
+    </g>
+    <use href="#star" transform="translate(412 63) rotate(9) scale(1.22)" fill="#ffcd40"/>
+    <path d="M148 71 132 54m43 12-2-23m-49 52-22-9" stroke="#ff6637" stroke-width="4"/>
+  </g>
+</svg>

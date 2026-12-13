@@ -1,0 +1,13 @@
+{
+  "name": "Flick",
+  "short_name": "Flick",
+  "description": "Send, receive and request GNOT with Flick, the social payment layer for Gno.land.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fbf8f3",
+  "theme_color": "#ff5a36",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

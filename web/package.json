@@ -1,0 +1,28 @@
+{
+  "name": "flick-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Flick web app: send GNOT to anyone by link or by tagging them on Discord/Telegram.",
+  "scripts": {
+    "dev": "vite",
+    "build": "node scripts/sync-csp.mjs && tsc --noEmit && vite build && node scripts/use-config.mjs && node scripts/check-dist.mjs",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "e2e": "node e2e/mocked.e2e.cjs"
+  },
+  "dependencies": {
+    "@noble/ed25519": "^3.3.0",
+    "@noble/hashes": "^2.5.0",
+    "@scure/base": "^2.5.1",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@types/qrcode": "^1.5.6",
+    "playwright-core": "^1.66.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

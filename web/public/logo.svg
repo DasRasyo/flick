@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Flick">
+  <title>Flick</title>
+  <path d="M6 26h14M3 34h15M8 42h11" stroke="#ff5a36" stroke-width="4" stroke-linecap="round" fill="none"/>
+  <circle cx="40" cy="32" r="20" fill="#ffc233"/>
+  <circle cx="40" cy="32" r="14" fill="none" stroke="#e59a00" stroke-width="3"/>
+  <path d="M36 24h10M36 24v16M36 32h8" stroke="#7a4b00" stroke-width="4" stroke-linecap="round" fill="none"/>
+</svg>
