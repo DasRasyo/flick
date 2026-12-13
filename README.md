@@ -8,9 +8,16 @@ Tip a creator on Telegram, reward a contributor on Discord or pay a friend with 
 
 A username, a message or a private link is all it takes to get started. Your friends don’t even need a wallet yet. They choose a receiving address when they claim. The sender covers a separate relay fee so the recipient can receive the full amount without paying gas. Flick takes no commission.
 
+## Deployments
+
+| Network | Realm status | Realm |
+| --- | --- | --- |
+| Onyx Testnet | 🟢 Live | [View on Gno.land](https://onyx.testnets.gno.land/r/g1m9trj8c4uh0x2nqacdnsqjja73vzma23z9g9ku/flick) |
+| Gno.land Mainnet | 🟡 Pending deployment | Coming soon |
+
 **Local preview** · [Run Flick](#try-it-locally) · [Verify the full stack](#verify-the-full-stack) · [Architecture](docs/architecture.md) · [Demo walkthrough](docs/demo-script.md) · [Launch kit](docs/launch.md)
 
-The default preview includes a claim recorded on a temporary local chain. Open `/?demo=claim` to view the receipt without a wallet. The recipient started at zero and received 1.5 GNOT. Public Onyx and mainnet deployments are unverified.
+The default preview includes a claim recorded on a temporary local chain. Open `/?demo=claim` to view the receipt without a wallet. The recipient started at zero and received 1.5 GNOT.
 
 ![Flick: send GNOT by link or by tagging someone on Discord or Telegram](web/public/og.png)
 
