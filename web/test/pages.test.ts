@@ -76,7 +76,7 @@ describe('intent handles', () => {
   it('accepts full handles or builds them from the platform', () => {
     expect(intentHandle({ platform: 'discord', recipientHandle: 'discord:42' })).toBe('discord:42');
     expect(intentHandle({ platform: 'Telegram', recipientHandle: '42' })).toBe('telegram:42');
-    expect(intentHandle({ platform: 'discord', recipientHandle: '@ayse' })).toBeNull();
+    expect(intentHandle({ platform: 'discord', recipientHandle: '@sam' })).toBeNull();
   });
 });
 
@@ -103,13 +103,13 @@ describe('pay: amounts in links and what is left to pay', () => {
 
 describe('confirm: names and status', () => {
   it('shows @username only for real usernames, never prefixes display names', () => {
-    expect(chatName('ayse', 'Ayşe K.', 'x')).toBe('@ayse');
-    expect(chatName('@ayse', '', 'x')).toBe('@ayse');
+    expect(chatName('sam', 'Sam K.', 'x')).toBe('@sam');
+    expect(chatName('@sam', '', 'x')).toBe('@sam');
     // Bidi controls could mirror the amount next to the name: removed.
     expect(chatName('', 'Bob \u202Eevil', 'x')).toBe('Bob evil');
     expect(chatName('', '\u202E\u2066', 'fallback')).toBe('fallback');
     expect(escapeControls('"a\u202Eb"')).toBe('"a\\u202eb"');
-    expect(chatName('', 'Ayşe K.', 'x')).toBe('Ayşe K.');
+    expect(chatName('', 'Sam K.', 'x')).toBe('Sam K.');
     expect(chatName('', '  ', '42')).toBe('42');
   });
   it('treats every status except pending as closed', () => {
@@ -229,11 +229,11 @@ describe('durations and deadlines', () => {
 });
 
 describe('shared helpers', () => {
-  it('puts a link inside a translated sentence', () => {
+  it('puts a link inside a sentence', () => {
     const node = { marker: true } as unknown as Node;
     expect(withLink('You can cancel it anytime in {mine}.', 'mine', node)).toEqual(['You can cancel it anytime in ', node, '.']);
-    expect(withLink('Fikriniz mi değişti? {mine}’den istediğiniz an iptal edebilirsiniz.', 'mine', node))
-      .toEqual(['Fikriniz mi değişti? ', node, '’den istediğiniz an iptal edebilirsiniz.']);
+    expect(withLink('Changed your mind? {mine} lets you cancel at any time.', 'mine', node))
+      .toEqual(['Changed your mind? ', node, ' lets you cancel at any time.']);
     expect(withLink('No placeholder', 'mine', node)).toEqual(['No placeholder', ' ', node]);
   });
   it('links back to the chat app from a raw platform name', () => {

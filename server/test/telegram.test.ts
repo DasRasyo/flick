@@ -208,9 +208,9 @@ describe("group /flick", () => {
   it("keeps the original note in the English Adena confirmation", async () => {
     env = makeCore();
     const { d, sent } = deps();
-    await handleGroupFlick(env.core, group("/flick 5 çay"), d);
+    await handleGroupFlick(env.core, group("/flick 5 tea"), d);
     expect(sent[0]![1].html).toBe(
-      "Send <b>5 GNOT</b> to <b>Bob</b> with the note “çay”? Confirm in your wallet within 15 minutes. Adena runs on a computer: open this chat in Telegram Desktop or web.telegram.org and click the button there. No Adena yet? adena.app",
+      "Send <b>5 GNOT</b> to <b>Bob</b> with the note “tea”? Confirm in your wallet within 15 minutes. Adena runs on a computer: open this chat in Telegram Desktop or web.telegram.org and click the button there. No Adena yet? adena.app",
     );
     expect(sent[0]![1].buttons![0]!.text).toBe("Confirm in wallet");
   });
@@ -344,7 +344,7 @@ describe("private commands", () => {
 
   it("plain text in the private chat points to /help; groups, commands and empty text are ignored", () => {
     expect(handlePrivateText("hello", "private")).toEqual({ html: "I only understand commands. Type /help to see them." });
-    expect(handlePrivateText("merhaba", "private")?.html).toBe("I only understand commands. Type /help to see them.");
+    expect(handlePrivateText("hello", "private")?.html).toBe("I only understand commands. Type /help to see them.");
     expect(handlePrivateText("hello", "group")).toBeNull();
     expect(handlePrivateText("hello", "supergroup")).toBeNull();
     expect(handlePrivateText("/unknown", "private")).toBeNull();

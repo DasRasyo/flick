@@ -61,7 +61,7 @@ func TestDefaultBindingDailyCap(cur realm, t *testing.T) {
 
 func TestHandleSendBindDirect(cur realm, t *testing.T) {
 	reset()
-	alice, bot, ayse := tAddr("alice"), tAddr("bot"), tAddr("ayse")
+	alice, bot, sam := tAddr("alice"), tAddr("bot"), tAddr("sam")
 	h := "discord:1001"
 
 	// Unbound handle: the GNOT waits.
@@ -84,7 +84,7 @@ func TestHandleSendBindDirect(cur realm, t *testing.T) {
 		}
 	}
 	mustPanic(t, "no such link envelope", func() {
-		ClaimLink(cross(cur), id, ayse, strings.Repeat("00", 64))
+		ClaimLink(cross(cur), id, sam, strings.Repeat("00", 64))
 	})
 
 	// The intent id cannot be reused.
@@ -98,12 +98,12 @@ func TestHandleSendBindDirect(cur realm, t *testing.T) {
 	mustPanic(t, "only an active attester", func() { Bind(cross(cur), h, tAddr("mallory")) })
 
 	// The attester binds: pending is paid, the fee covers the attester's gas.
-	ayse0, bot0 := bal(ayse), bal(bot)
+	sam0, bot0 := bal(sam), bal(bot)
 	testing.SetRealm(as(bot))
-	Bind(cross(cur), h, ayse)
-	eq(t, "ayse got", bal(ayse)-ayse0, 5*gnot)
+	Bind(cross(cur), h, sam)
+	eq(t, "pending payment received", bal(sam)-sam0, 5*gnot)
 	eq(t, "bot fee", bal(bot)-bot0, fee)
-	if AddressOf(h) != ayse.String() {
+	if AddressOf(h) != sam.String() {
 		t.Fatalf("binding: %s", AddressOf(h))
 	}
 	if PendingOf(h) != `{"count":0,"total":0,"ids":[]}` {
@@ -116,12 +116,12 @@ func TestHandleSendBindDirect(cur realm, t *testing.T) {
 	mustPanic(t, "already bound", func() { Bind(cross(cur), h, tAddr("mallory")) })
 
 	// Bound handle: delivered at once, relay fee returned to the sender.
-	ayse0 = bal(ayse)
+	sam0 = bal(sam)
 	alice0 := bal(alice)
 	testing.SetRealm(deposit(alice, 2*gnot+fee))
 	id = SendToHandle(cross(cur), h, fee, 0, "", "")
 	eq(t, "direct id", id, 0)
-	eq(t, "ayse direct", bal(ayse)-ayse0, 2*gnot)
+	eq(t, "direct payment received", bal(sam)-sam0, 2*gnot)
 	eq(t, "fee back to alice", bal(alice)-alice0, fee)
 	checkBooks(t)
 

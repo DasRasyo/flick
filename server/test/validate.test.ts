@@ -49,7 +49,7 @@ describe("cleanName", () => {
 
   it("removes bidi, invisible and control characters, trims and caps", () => {
     expect(cleanName("Bob \u202Eevil\u200b", 100)).toBe("Bob evil");
-    expect(cleanName("  \u2066Ayşe\u2069  ", 100)).toBe("Ayşe");
+    expect(cleanName("  \u2066Zoë\u2069  ", 100)).toBe("Zoë");
     expect(cleanName("x".repeat(200), 100)).toHaveLength(100);
     expect(cleanName("👨‍👩‍👧", 100)).toBe("👨‍👩‍👧"); // ZWJ (U+200D) kept for emoji
   });

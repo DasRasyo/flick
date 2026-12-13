@@ -43,7 +43,7 @@ func TestPauseKeepsExitsOpen(cur realm, t *testing.T) {
 	testing.SetRealm(as(tAddr("relayer")))
 	ClaimLink(cross(cur), 140, tAddr("bob"), sigFor(t, "5", 140, "bob"))
 	testing.SetRealm(as(bot))
-	Bind(cross(cur), "discord:8008", tAddr("ayse8"))
+	Bind(cross(cur), "discord:8008", tAddr("sam8"))
 	skip(2 * hour)
 	testing.SetRealm(as(tAddr("keeper")))
 	Refund(cross(cur), cid)

@@ -19,7 +19,7 @@ The default preview includes a claim recorded on a temporary local chain. Open `
 You can send GNOT before you know the recipient’s address. They choose where to receive it.
 
 - **Link:** lock GNOT in an envelope and share a link (chat, email, QR). Whoever opens it picks an address and claims it. A relay pays the gas to claim the link and receives the relay fee provided by the sender.
-- **Discord / Telegram:** `/flick @ayse 5` on Discord, or reply to Ayşe's message with `/flick 5` on Telegram. If she has linked a wallet and the transfer fits her daily limit, it arrives instantly. Otherwise it waits for her to link a wallet or for the limit to reset.
+- **Discord / Telegram:** Use `/flick @sam 5` on Discord or reply to Sam’s message with `/flick 5` on Telegram. Approve the transfer in Adena. If Sam has linked a wallet and the amount fits within their daily limit, the GNOT arrives immediately. Otherwise, the transfer waits until Sam links a wallet or the limit resets.
 - **Pay me:** share a link asking for an amount, and see when it's paid.
 
 If you type `1.000` or `1,000`, Flick asks which amount you mean. You can review the choice before signing.

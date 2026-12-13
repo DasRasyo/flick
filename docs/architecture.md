@@ -40,7 +40,7 @@ sequenceDiagram
   participant Web as Web app
   participant Realm
   participant Recipient
-  Sender->>Bot: /flick @ayse 5
+  Sender->>Bot: /flick @sam 5
   Bot->>Bot: store intent (SQLite)
   Bot-->>Sender: private confirm link (/confirm page)
   Sender->>Web: open confirm page, connect Adena
@@ -71,7 +71,7 @@ sequenceDiagram
 
 **Send by link.** Browser makes a one-time ed25519 key → sender signs `CreateLink(pubKey, fee, expiry, memo)` in Adena with amount+fee attached → link `/c#<id>.<seed>`. Recipient opens it, picks an address (Adena or pasted), the browser signs `flick-claim:<chain>:<realm>:<id>:<pubKey>:<to>` with the link key and posts it to a relay → relay verifies and sends `ClaimLink(id, to, sig)` → realm verifies the signature and pays `to` the amount and the relay the fee.
 
-**Send to a handle.** `/flick @ayse 5` → bot stores an intent and DMs/ephemerally shows a confirm link → sender signs `SendToHandle("discord:<id>", fee, 0, intentId, memo)` in Adena. If `discord:<id>` is bound and the payment fits the applicable limits, the realm delivers immediately and returns the fee; otherwise the envelope waits on the handle. The confirm page first registers the sender address with the bot; the bot polls `IntentStatus(sender, intentId)` and announces in the channel with a Claim button.
+**Send to a handle.** `/flick @sam 5` → bot stores an intent and DMs/ephemerally shows a confirm link → sender signs `SendToHandle("discord:<id>", fee, 0, intentId, memo)` in Adena. If `discord:<id>` is bound and the payment fits the applicable limits, the realm delivers immediately and returns the fee; otherwise the envelope waits on the handle. The confirm page first registers the sender address with the bot; the bot polls `IntentStatus(sender, intentId)` and announces in the channel with a Claim button.
 
 **First claim on a platform.** The recipient presses Claim → the platform tells the bot who pressed → the bot gives them a single-use 10-minute bind link (HMAC over the handle) → they choose an address → the attester key sends `Bind(handle, address)` → the realm records the binding once and pays up to 5 waiting envelopes (more via `ClaimPending`, callable by anyone).
 

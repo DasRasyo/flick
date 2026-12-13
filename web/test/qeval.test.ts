@@ -44,10 +44,10 @@ describe('qeval parser', () => {
   it('unquotes every Go escape', () => {
     expect(unquoteGo('"a\\"b\\\\c"')).toBe('a"b\\c');
     expect(unquoteGo('"\\n\\t\\r\\a\\b\\f\\v\\\'"')).toBe('\n\t\r\x07\b\f\v\'');
-    expect(unquoteGo('"\\u00e7\\U0001F600"')).toBe('ç😀');
-    expect(unquoteGo('"\\xc3\\xa7"')).toBe('ç'); // bytes reassembled as UTF-8
-    expect(unquoteGo('"\\303\\247"')).toBe('ç'); // octal bytes
-    expect(unquoteGo('"şeker ğ 😀"')).toBe('şeker ğ 😀'); // raw UTF-8 kept
+    expect(unquoteGo('"\\u00e9\\U0001F600"')).toBe('é😀');
+    expect(unquoteGo('"\\xc3\\xa9"')).toBe('é'); // bytes reassembled as UTF-8
+    expect(unquoteGo('"\\303\\251"')).toBe('é'); // octal bytes
+    expect(unquoteGo('"café £ 😀"')).toBe('café £ 😀'); // raw UTF-8 kept
   });
 
   it('preserves raw digits for payment totals above the safe integer range', () => {
@@ -79,7 +79,7 @@ describe('qeval parser', () => {
   });
 
   it('round-trips base64 text including UTF-8', () => {
-    const s = 'gno.land/r/test/flick.EnvelopesBy("g1…ç")';
+    const s = 'gno.land/r/test/flick.EnvelopesBy("g1…é")';
     expect(base64ToText(textToBase64(s))).toBe(s);
   });
 
@@ -87,6 +87,6 @@ describe('qeval parser', () => {
     expect(goStringArg('g1abc')).toBe('"g1abc"');
     expect(() => goStringArg('a"); evil(')).toThrow();
     expect(() => goStringArg('a\\b')).toThrow();
-    expect(() => goStringArg('ç')).toThrow();
+    expect(() => goStringArg('é')).toThrow();
   });
 });

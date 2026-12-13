@@ -43,11 +43,11 @@ describe("/flick", () => {
 
   it("preserves multilingual notes inside English confirmations", async () => {
     env = makeCore();
-    const r = await handleFlick(env.core, { user: alice, guildId: "g", channelId: "c", target: bob, amount: "5", note: "çay 你好" });
-    expect(r.content).toContain("Send **5 GNOT** to **Bob** with the note “çay 你好”?");
+    const r = await handleFlick(env.core, { user: alice, guildId: "g", channelId: "c", target: bob, amount: "5", note: "café 你好" });
+    expect(r.content).toContain("Send **5 GNOT** to **Bob** with the note “café 你好”?");
     expect(r.link?.label).toBe("Confirm in wallet");
     const id = new URLSearchParams(new URL(r.link!.url).hash.slice(1)).get("i")!;
-    expect(env.store.getIntent(id)?.memo).toBe("çay 你好");
+    expect(env.store.getIntent(id)?.memo).toBe("café 你好");
   });
 
   it("never echoes user input or markdown in errors, escapes names", async () => {
@@ -63,7 +63,7 @@ describe("/flick", () => {
 
   it("waits for the sender, preserves the note and accepts a choice only once", async () => {
     env = makeCore();
-    const prompt = await handleFlick(env.core, { user: alice, guildId: "g", channelId: "c", target: bob, amount: "2,125", note: "çay" });
+    const prompt = await handleFlick(env.core, { user: alice, guildId: "g", channelId: "c", target: bob, amount: "2,125", note: "tea" });
     expect(prompt.ephemeral).toBe(true);
     expect(prompt.link).toBeUndefined();
     expect(prompt.choices?.map(o => o.label)).toEqual(["2.125 GNOT"]);
@@ -75,7 +75,7 @@ describe("/flick", () => {
     const [a, b] = await Promise.all([handleAmountChoice(env.core, data, alice), handleAmountChoice(env.core, data, alice)]);
     expect(a.link?.label).toBe("Confirm in wallet");
     expect(b.link).toBeUndefined();
-    expect(env.store.listPending()).toMatchObject([{ amount: 2_125_000, recipientId: bob.id, memo: "çay" }]);
+    expect(env.store.listPending()).toMatchObject([{ amount: 2_125_000, recipientId: bob.id, memo: "tea" }]);
   });
 
   it("offers both readings on requests, keeps exact values and expires stale options", async () => {

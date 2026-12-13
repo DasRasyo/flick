@@ -590,12 +590,12 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
       const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'content-type': 'application/json' };
       if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
       if (r.request().url().endsWith('/sender')) { senderPost = JSON.parse(r.request().postData()); return r.fulfill({ status: 200, headers: cors, body: '{"ok":true}' }); }
-      r.fulfill({ status: 200, headers: cors, body: JSON.stringify({ id: IID, platform: 'discord', recipientHandle: 'discord:42', recipientName: 'Ayşe K.', recipientUsername: 'ayse', senderName: 'mert', amount: '5000000', memo: 'for the tickets', status: 'pending', recipientBound: true, expiresAt: Math.floor(Date.now() / 1000) + 3590 }) });
+      r.fulfill({ status: 200, headers: cors, body: JSON.stringify({ id: IID, platform: 'discord', recipientHandle: 'discord:42', recipientName: 'Sam K.', recipientUsername: 'sam', senderName: 'alex', amount: '5000000', memo: 'for the tickets', status: 'pending', recipientBound: true, expiresAt: Math.floor(Date.now() / 1000) + 3590 }) });
     });
     await p.goto(`${BASE}/confirm#i=${IID}`);
-    await p.waitForSelector('text=Send 5 GNOT to @ayse on Discord');
+    await p.waitForSelector('text=Send 5 GNOT to @sam on Discord');
     ok(await p.isVisible('text=set 3 days ago'), 'binding age shown');
-    ok(await p.isVisible('.status-warn >> text=Heads-up: @ayse set this address recently.'), 'probation: separate amber note');
+    ok(await p.isVisible('.status-warn >> text=Heads-up: @sam set this address recently.'), 'probation: separate amber note');
     ok((await p.textContent('.bd-total')).includes('5.07') && !(await p.textContent('.bd-total')).includes('≈'), 'confirm total (bound: exact): ' + (await p.textContent('.bd-total')));
     ok(!(await p.isVisible('text=Storage (est.)')), 'bound: no storage row');
     ok(/Expires\s*(59|60) minutes left \(\d\d:\d\d\)/.test(await p.textContent('.envelope-meta')), 'confirm validity as a countdown: ' + (await p.textContent('.envelope-meta')));
@@ -605,21 +605,21 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
     ok(await p.isVisible('text=Refunded if delivered directly. No platform fee.'), 'confirm relay fee note');
     await p.evaluate(() => { const orig = window.__FLICK_TEST_WALLET__.DoContract; window.__FLICK_TEST_WALLET__.DoContract = async (tx) => { window.__sentFlag = true; return orig(tx); }; });
     lookupDown = true;
-    await p.click('button:has-text("Send 5 GNOT to @ayse")');
+    await p.click('button:has-text("Send 5 GNOT to @sam")');
     await p.waitForSelector('text=Flick couldn’t check whether this transfer', { timeout: 5000 });
     ok(!senderPost && await p.evaluate(() => !window.__calls.length), '/confirm: unreadable intent stops before registration or signing');
     lookupDown = false;
     settings.minFee = 50000;
-    await p.click('button:has-text("Send 5 GNOT to @ayse")');
+    await p.click('button:has-text("Send 5 GNOT to @sam")');
     await p.waitForSelector('text=The fees changed.', { timeout: 5000 });
     ok(!senderPost && await p.evaluate(() => !window.__calls.length) && (await p.textContent('.bd-total')).includes('5.09'),
       '/confirm: new total reviewed before registering a sender or signing');
     // flip `sent` once DoContract is called
     const poll = setInterval(async () => { try { if (await p.evaluate(() => window.__sentFlag)) sent = true; } catch {} }, 100);
-    await p.click('button:has-text("Send 5 GNOT to @ayse")');
+    await p.click('button:has-text("Send 5 GNOT to @sam")');
     await p.waitForSelector('text=Delivered straight to', { timeout: 10000 });
     clearInterval(poll);
-    ok(await p.isVisible('h1:has-text("5 GNOT sent to @ayse")') && await p.isVisible('text=Your transaction is confirmed on chain.'), 'confirm success title + lead');
+    ok(await p.isVisible('h1:has-text("5 GNOT sent to @sam")') && await p.isVisible('text=Your transaction is confirmed on chain.'), 'confirm success title + lead');
     ok(!(await p.isVisible('text=Amount:')), 'confirm success: no redundant amount row');
     ok((await p.getAttribute('.result a:has-text("Back to Discord")', 'href')) === 'https://discord.com/app' && await p.isVisible('.result a:has-text("My Flicks")'), 'confirm success: "Back to Discord" next to "My Flicks"');
     const calls = await p.evaluate(() => window.__calls);
@@ -632,22 +632,22 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
     // The original send created a waiting Flick, which has since closed.
     recordedEnvelope = 19;
     await p.reload();
-    await p.click('button:has-text("Send 5 GNOT to @ayse")');
+    await p.click('button:has-text("Send 5 GNOT to @sam")');
     await p.waitForSelector('.result', { timeout: 5000 });
-    ok(await p.isVisible('text=If delivery to @ayse is still pending') && await p.evaluate(() => !window.__calls.length),
+    ok(await p.isVisible('text=If delivery to @sam is still pending') && await p.evaluate(() => !window.__calls.length),
       '/confirm: a historical receipt does not promise a pending delivery or open the wallet');
     recordedEnvelope = 0;
     recordedHandle = 'discord:43';
     await p.reload();
-    await p.click('button:has-text("Send 5 GNOT to @ayse")');
+    await p.click('button:has-text("Send 5 GNOT to @sam")');
     await p.waitForSelector('text=The recorded transfer does not match', { timeout: 5000 });
     ok(!await p.isVisible('.result') && await p.evaluate(() => !window.__calls.length),
       '/confirm: an unrelated receipt neither confirms nor resubmits the request');
     await p.reload();
-    await p.waitForSelector('button:has-text("Send 5 GNOT to @ayse")');
+    await p.waitForSelector('button:has-text("Send 5 GNOT to @sam")');
     await p.evaluate(() => { const now = Date.now(); Date.now = () => now + 7200_000; });
     await p.waitForSelector('text=This request is no longer open.', { timeout: 4000 });
-    ok(!await p.isVisible('button:has-text("Send 5 GNOT to @ayse")') && await p.evaluate(() => !window.__calls.length),
+    ok(!await p.isVisible('button:has-text("Send 5 GNOT to @sam")') && await p.evaluate(() => !window.__calls.length),
       '/confirm: expired tab closes the action without opening the wallet');
     await ctx.close();
   }
@@ -906,12 +906,12 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
     await p.route(`${RPC}/**`, rpcHandler([[/^Config\(\)$/, goq(CONFIG)], [/^BindingOf/, goq('')]], []));
     await p.route(`${SERVER}/api/intent/${IID}**`, async (r) => {
       if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
-      r.fulfill({ status: 200, headers: cors, body: JSON.stringify({ id: IID, platform: 'telegram', recipientHandle: 'telegram:42', recipientName: 'Ayşe K.', senderName: 'Mert', amount: '1000000', memo: 'coffee 👩‍💻', status: 'pending', recipientBound: false, expiresAt: Math.floor(Date.now() / 1000) + 3590 }) });
+      r.fulfill({ status: 200, headers: cors, body: JSON.stringify({ id: IID, platform: 'telegram', recipientHandle: 'telegram:42', recipientName: 'Sam K.', senderName: 'Alex', amount: '1000000', memo: 'coffee 👩‍💻', status: 'pending', recipientBound: false, expiresAt: Math.floor(Date.now() / 1000) + 3590 }) });
     });
     await p.goto(`${BASE}/confirm?i=${IID}`); // legacy link: the id moves into the fragment
-    await p.waitForSelector('text=Send 1 GNOT to Ayşe K. on Telegram', { timeout: 8000 });
+    await p.waitForSelector('text=Send 1 GNOT to Sam K. on Telegram', { timeout: 8000 });
     ok(p.url().endsWith(`/confirm#i=${IID}`) && !p.url().includes('?'), 'legacy ?i= rewritten to #i= ' + p.url());
-    ok(!(await p.isVisible('text=@Ayşe')), 'display name not prefixed with @');
+    ok(!(await p.isVisible('text=@Sam')), 'display name not prefixed with @');
     ok(await p.isVisible('text=Sending needs the Adena extension on a computer'), 'mobile /confirm notice');
     ok(/Open this page there to confirm\. (59|60) minutes left \(\d\d:\d\d\)\./.test(await p.textContent('.note-mobile')), 'expiry under 1 h: "N minutes left (HH:MM)": ' + (await p.textContent('.note-mobile')));
     ok(!(await p.isVisible('.wallet-panel')), 'mobile /confirm: wallet block replaced');
@@ -1314,7 +1314,7 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
     await ctx.close();
   }
 
-  // ---- English even with a Turkish browser and a preference from a previous version
+  // ---- English even with a non-English browser and a preference from a previous version
   {
     const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, locale: 'tr-TR' });
     await ctx.addInitScript(() => { if (location.protocol === 'http:' || location.protocol === 'https:') localStorage.setItem('flick.lang', 'tr'); });
@@ -1330,7 +1330,7 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
     ok((await p.textContent('.bd-total')).includes('2.585'), 'decimal comma input is displayed with a decimal point');
     ok(await p.isVisible('text=Network fee'), 'English network fee label');
     await p.route(`${RPC}/**`, rpcHandler([[/^Config\(\)$/, goq(CONFIG)], [/^PayStatus/, goq('')]], []));
-    await p.goto(`${BASE}/pay?to=${TO}&amount=1234.5&ref=tr1`);
+    await p.goto(`${BASE}/pay?to=${TO}&amount=1234.5&ref=locale1`);
     await p.waitForSelector('.envelope-amount');
     ok((await p.textContent('.envelope-amount')).includes('1,234.5'), 'English grouping and decimals');
     await ctx.close();
@@ -1374,7 +1374,7 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
     await m.close();
   }
 
-  // ---- English landing page with a Turkish browser: title and CTAs above the fold (phone + laptop); phone stats grid has no hole
+  // ---- English landing page with a non-English browser: title and CTAs above the fold (phone + laptop); phone stats grid has no hole
   {
     const STATS = JSON.stringify({ envelopes: 10, delivered: 12500000, deliveries: 7, open: 3, senders: 4, handles: 5 });
     for (const [label, mk] of [['390×844', (b) => b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: MOBILE_UA, locale: 'tr-TR' })], ['1280×800', (b) => b.newContext({ viewport: { width: 1280, height: 800 }, locale: 'tr-TR' })]]) {
@@ -1621,12 +1621,12 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
     await p.check('.confirm-addr input[type=checkbox]');
     await p.fill('.input-amount', '2.125');
     await p.click('.amount-option:first-child');
-    await p.fill('input[placeholder="Pizza on Friday"]', 'çay 你好');
+    await p.fill('input[placeholder="Pizza on Friday"]', 'café 你好');
     await p.click('button:has-text("Create request link")');
     const requestUrl = new URL(await p.inputValue('.link-input'));
-    ok(requestUrl.searchParams.get('note') === 'çay 你好' && requestUrl.searchParams.get('to') === TO && requestUrl.searchParams.get('amount') === '2.1250', 'request link preserves a multilingual note, address and amount');
+    ok(requestUrl.searchParams.get('note') === 'café 你好' && requestUrl.searchParams.get('to') === TO && requestUrl.searchParams.get('amount') === '2.1250', 'request link preserves a multilingual note, address and amount');
     await p.goto(requestUrl.href);
-    ok(await p.waitForSelector('text=çay 你好', { timeout: 5000 }).then(() => true, () => false), 'payment page displays original note');
+    ok(await p.waitForSelector('text=café 你好', { timeout: 5000 }).then(() => true, () => false), 'payment page displays original note');
     await p.goto(`${BASE}/pay?to=${TO}&ref=r1`);
     await p.fill('.input-amount', '3.5');
     ok((await p.inputValue('.input-amount')) === '3.5', '/pay: typed amount kept');

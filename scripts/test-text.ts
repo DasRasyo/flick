@@ -12,7 +12,7 @@ function compareMemo(text: string) {
 // All individual UTF-16 units, including incomplete pairs, plus real
 // sequences across the 140-byte boundary.
 for (let code = 0; code <= 0xffff; code++) compareMemo("A" + String.fromCharCode(code) + "B");
-for (const token of ["a", "ç", "€", "🌍", "🧑‍🍳", "字", "ع"]) {
+for (const token of ["a", "é", "€", "🌍", "🧑‍🍳", "字", "ع"]) {
   for (let n = 0; n <= 144; n++) compareMemo(token.repeat(n));
 }
 

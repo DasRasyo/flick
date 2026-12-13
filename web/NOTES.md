@@ -9,7 +9,7 @@ contract; items 1-4 describe how the web app uses the server API.
    `expiresAt` may be unix seconds, unix ms or an ISO string; `recipientHandle` may be the full realm handle
    (`discord:123`) or the bare numeric id (then `platform` is prefixed). Optional `recipientUsername` /
    `senderUsername` are shown as `@username`; without them the display name is shown as given, never with an
-   added `@` (plus the platform: “Ayşe K. on Telegram”). Every `status` other than `pending` (e.g. `confirmed`,
+   added `@` (plus the platform: “Sam K. on Telegram”). Every `status` other than `pending` (e.g. `confirmed`,
    `mismatch`) closes the page; an empty status counts as pending. On phones, or without Adena, the wallet
    block is replaced by “Sending needs the Adena extension on a computer…” + a share/copy button. A memo the
    chain would reject is shown with an explanation and the send goes without it (never dropped silently).

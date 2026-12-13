@@ -7,44 +7,44 @@ import (
 
 func TestPay(cur realm, t *testing.T) {
 	reset()
-	payer, ayse := tAddr("payer"), tAddr("ayse")
+	payer, recipient := tAddr("payer"), tAddr("recipient")
 	realm0 := bal(self())
-	a0 := bal(ayse)
+	before := bal(recipient)
 
 	testing.SetRealm(deposit(payer, 3*gnot))
-	Pay(cross(cur), ayse, "dinner-42")
-	eq(t, "forwarded", bal(ayse)-a0, 3*gnot)
+	Pay(cross(cur), recipient, "dinner-42")
+	eq(t, "forwarded", bal(recipient)-before, 3*gnot)
 	eq(t, "realm keeps nothing", bal(self()), realm0)
-	if !strings.Contains(PayStatus(ayse, "dinner-42"), `"total":3000000,"count":1`) {
-		t.Fatalf("status: %s", PayStatus(ayse, "dinner-42"))
+	if !strings.Contains(PayStatus(recipient, "dinner-42"), `"total":3000000,"count":1`) {
+		t.Fatalf("status: %s", PayStatus(recipient, "dinner-42"))
 	}
 
-	// Paying the same reference to someone else does not touch ayse's record.
+	// Paying the same reference to someone else does not touch the recipient's record.
 	testing.SetRealm(deposit(payer, gnot))
 	Pay(cross(cur), tAddr("other"), "dinner-42")
 	testing.SetRealm(deposit(tAddr("payer2"), gnot))
-	Pay(cross(cur), ayse, "dinner-42")
-	if !strings.Contains(PayStatus(ayse, "dinner-42"), `"total":4000000,"count":2`) {
-		t.Fatalf("status: %s", PayStatus(ayse, "dinner-42"))
+	Pay(cross(cur), recipient, "dinner-42")
+	if !strings.Contains(PayStatus(recipient, "dinner-42"), `"total":4000000,"count":2`) {
+		t.Fatalf("status: %s", PayStatus(recipient, "dinner-42"))
 	}
-	if PayStatus(ayse, "unknown") != "" {
+	if PayStatus(recipient, "unknown") != "" {
 		t.Fatalf("expected empty status")
 	}
 
 	testing.SetRealm(offer(payer, ug(gnot)))
-	mustPanic(t, "bad payment reference", func() { Pay(cross(cur), ayse, "") })
-	mustPanic(t, "bad payment reference", func() { Pay(cross(cur), ayse, "a b") })
-	mustPanic(t, "bad payment reference", func() { Pay(cross(cur), ayse, strings.Repeat("a", 65)) })
+	mustPanic(t, "bad payment reference", func() { Pay(cross(cur), recipient, "") })
+	mustPanic(t, "bad payment reference", func() { Pay(cross(cur), recipient, "a b") })
+	mustPanic(t, "bad payment reference", func() { Pay(cross(cur), recipient, strings.Repeat("a", 65)) })
 	mustPanic(t, "recipient cannot be this realm", func() { Pay(cross(cur), self(), "x") })
 	mustPanic(t, "invalid recipient", func() { Pay(cross(cur), address("bad"), "x") })
 	testing.SetRealm(offer(payer, nil))
-	mustPanic(t, "attach ugnot", func() { Pay(cross(cur), ayse, "x") })
+	mustPanic(t, "attach ugnot", func() { Pay(cross(cur), recipient, "x") })
 	checkBooks(t)
 }
 
 func TestPayIfUnchanged(cur realm, t *testing.T) {
 	reset()
-	first, second, recipient := tAddr("payer"), tAddr("payer2"), tAddr("ayse")
+	first, second, recipient := tAddr("payer"), tAddr("payer2"), tAddr("recipient")
 	before := bal(recipient)
 	testing.SetRealm(deposit(first, gnot))
 	PayIfUnchanged(cross(cur), recipient, "shared", 0)
@@ -67,7 +67,7 @@ func TestPayIfUnchanged(cur realm, t *testing.T) {
 
 func TestSharedRequestReceipt(cur realm, t *testing.T) {
 	reset()
-	first, last, to := tAddr("payer"), tAddr("payer2"), tAddr("ayse")
+	first, last, to := tAddr("payer"), tAddr("payer2"), tAddr("recipient")
 	start, held := bal(to), bal(self())
 	testing.SetRealm(deposit(first, gnot/2))
 	Pay(cross(cur), to, "split-lunch")

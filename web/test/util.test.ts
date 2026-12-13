@@ -3,8 +3,8 @@ import { parseConfig, gnowebRealmUrl, explorerTxLink, telegramGroupUrl } from '.
 import { byteLength, isHandle, isIntentId, isRef, memoOk, memoProblem, randomRef, sleepUnlessAborted, watchUntilGone } from '../src/lib/util';
 
 describe('memo validation (mirrors the realm)', () => {
-  it('accepts normal text incl. emoji and Turkish', () => {
-    expect(memoOk('Teşekkürler! 🎉')).toBe(true);
+  it('accepts accented letters and emoji', () => {
+    expect(memoOk('Thanks for the café tip! 🎉')).toBe(true);
     expect(memoOk('x'.repeat(140))).toBe(true);
   });
   it('rejects incomplete characters while keeping intact emoji at the byte limit', () => {
@@ -15,14 +15,14 @@ describe('memo validation (mirrors the realm)', () => {
   });
   it('rejects long, control and invisible/bidi characters', () => {
     expect(memoProblem('x'.repeat(141))).toBe('long');
-    expect(memoProblem('ç'.repeat(71))).toBe('long'); // 142 bytes
+    expect(memoProblem('é'.repeat(71))).toBe('long'); // 142 bytes
     expect(memoProblem('a\nb')).toBe('control');
     expect(memoProblem('a\u0085b')).toBe('control'); // C1
     expect(memoProblem('a​b')).toBe('invisible');
     expect(memoProblem('pay ‮evil')).toBe('invisible');
     expect(memoProblem('⁦x⁩')).toBe('invisible');
     expect(memoProblem('﻿hi')).toBe('invisible');
-    expect(byteLength('ç')).toBe(2);
+    expect(byteLength('é')).toBe(2);
   });
   it('allows the zero-width joiner used by emoji, rejects other zero-width characters', () => {
     expect(memoOk('👩‍💻 👨‍👩‍👧 🏳️‍🌈 ❤️‍🔥')).toBe(true);

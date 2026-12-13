@@ -91,7 +91,7 @@ describe("i18n", () => {
     expect(statsText({ envelopes: 1, open: 0, delivered: 2_500_000, deliveries: 1, senders: 1, handles: 1 }, "")).toContain("2.5 GNOT");
     expect(amountError({ ok: false, code: "min", error: "", limit: 100_000n })).toBe("The minimum is 0.1 GNOT.");
     const intent = {
-      id: "a".repeat(32), platform: "telegram", guildId: null, channelId: "c", replyTo: null, senderId: "1", senderName: "Ali",
+      id: "a".repeat(32), platform: "telegram", guildId: null, channelId: "c", replyTo: null, senderId: "1", senderName: "Alice",
       senderUsername: null, recipientId: "2", recipientName: "Bob", recipientUsername: null, senderAddress: null,
       amount: 2_125_000, memo: "", status: "confirmed", createdAt: 0, confirmedAt: 0, chainAmount: 2_125_000, envelopeId: 3,
       direct: false, announcedAt: null, announceAttempts: 0, announceMsgId: null, envelopeExpires: null, fate: null,
