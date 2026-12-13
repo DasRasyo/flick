@@ -2,6 +2,8 @@
 
 **The social payment layer for Gno.land.**
 
+[Built on Gno.land](https://gno.land/) · [Third-party credits](THIRD_PARTY_NOTICES.md)
+
 Tip a creator on Telegram, reward a contributor on Discord or pay a friend with a private link. To get paid, set an amount and share a payment request.
 
 A username, a message or a private link is all it takes to get started. Your friends don’t even need a wallet yet. They choose a receiving address when they claim. The sender covers a separate relay fee so the recipient can receive the full amount without paying gas. Flick takes no commission.
@@ -116,4 +118,6 @@ Claims, deliveries and refunds are open to anyone, so funds stay claimable and r
 
 ## License
 
-Apache-2.0
+Flick's original source in this repository is available under [Apache-2.0](LICENSE).
+Code published for execution on Gno.land is also subject to the [network terms, section 5](https://github.com/gnolang/gno/blob/v1.8.0/TERMS.md).
+See [third-party credits and license notices](THIRD_PARTY_NOTICES.md) for the software Flick uses and the attribution to preserve when deploying it.

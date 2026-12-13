@@ -15,6 +15,8 @@ export const en = {
   'net.mainnet': 'Mainnet',
   'footer.trust': 'Pending GNOT stays in the contract. Flick charges no platform fee.',
   'footer.tagline': 'The social payment layer for Gno.land.',
+  'footer.networkCredit': 'Built on Gno.land',
+  'footer.credits': 'Third-party notices',
   'footer.realm': 'On-chain contract (gnoweb)',
   'boot.configTitle': 'Flick could not start',
   'boot.configError': 'The site configuration could not be loaded ({why}).',

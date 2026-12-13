@@ -330,6 +330,7 @@ describe("claim, link, help", () => {
   });
 
   it("/help, with the invite link when configured", () => {
+    expect(handleHelp().content).toContain("[Built on Gno.land](https://gno.land/)");
     expect(handleHelp().content).toContain("/flick user amount");
     expect(handleHelp().content).toContain("/request amount");
     const core = { invites: { discord: "https://discord.com/oauth2/authorize?client_id=1", telegram: "" } } as unknown as Parameters<typeof handleHelp>[0];

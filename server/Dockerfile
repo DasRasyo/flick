@@ -37,6 +37,7 @@ COPY --from=gnokey /out/gnokey /usr/local/bin/gnokey
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
+COPY THIRD_PARTY_NOTICES.txt /app/THIRD_PARTY_NOTICES.txt
 COPY package.json ./
 RUN mkdir -p /data /run/flick && chown node:node /data /run/flick && chmod 700 /data /run/flick
 USER node

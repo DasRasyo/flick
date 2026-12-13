@@ -373,6 +373,7 @@ describe("private commands", () => {
   it("/help with an add-to-group link; /stats; /request in a group goes to DM", async () => {
     env = makeCore();
     expect(handleHelp(env.core, "FlickBot").html).toContain("Add Flick to your group: https://t.me/FlickBot?startgroup=flick");
+    expect(handleHelp(env.core, "FlickBot").html).toContain('<a href="https://gno.land/">Built on Gno.land</a>');
     expect((await handleStats(env.core)).html).toContain("Flick so far: 14.3 GNOT delivered in 19 deliveries.");
     expect(handleHelp(env.core, "FlickBot").html).toContain(`No chat needed: send or request GNOT by link at ${WEB}\nChanged your mind?`);
     env.chain.bindings.set("telegram:222", ADDR_BOB);

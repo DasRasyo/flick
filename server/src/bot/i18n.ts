@@ -127,7 +127,8 @@ export const MESSAGES = {
   "request.ready": "Share this link to ask for {amount}. Anyone with Adena can pay it; the GNOT goes to {address}.",
   "request.button": "Open payment link",
   "help.discord": [
-    "**Flick** sends GNOT on gno.land to anyone here, even if they have no wallet yet.",
+    "**Flick** · [Built on Gno.land](https://gno.land/)",
+    "Send GNOT to anyone here, even if they have no wallet yet.",
     "",
     "`/flick user amount [note]` — send GNOT to someone. You confirm in your own wallet (Adena on a computer); the bot never holds your keys.",
     "`@Flick @user 5 thanks` — works too.",
@@ -139,7 +140,8 @@ export const MESSAGES = {
     "If the recipient has no receiving address yet, the GNOT waits safely in the on-chain contract until they set one. After expiry, unclaimed Flicks can be refunded to the sender.",
   ].join("\n"),
   "help.telegram": [
-    "<b>Flick</b> sends GNOT on gno.land to anyone in a group, even if they have no wallet yet.",
+    "<b>Flick</b> · <a href=\"https://gno.land/\">Built on Gno.land</a>",
+    "Send GNOT to anyone in a group, even if they have no wallet yet.",
     "",
     "In a group, reply to someone’s message with <code>/flick 5 thanks</code>. I’ll send you a private link to confirm in your own wallet (Adena on a computer); I never hold your keys.",
     "/claim — see and collect Flicks sent to you.",

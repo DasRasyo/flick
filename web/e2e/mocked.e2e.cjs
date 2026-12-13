@@ -480,6 +480,8 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
     ok(await p.isVisible('svg.qr'), 'QR rendered');
     ok(await p.isVisible('.after-list li:has-text("Changed your mind? You can cancel it anytime in My Flicks.") a.inline-link:text-is("My Flicks")'), 'cancel hint: "My Flicks" is the link inside the sentence');
     ok(await p.isVisible('.footer-tagline:has-text("The social payment layer for Gno.land.")'), 'footer tagline');
+    ok(await p.isVisible('footer a[href="https://gno.land/"]:has-text("Built on Gno.land")'), 'visible network credit');
+    ok(await p.isVisible('footer a[href="/THIRD_PARTY_NOTICES.txt"]'), 'visible third-party notices');
     await p.screenshot({ path: (process.env.SHOTS_DIR || require('os').tmpdir()) + '/e2e-send-done.png', fullPage: true });
     // mine page shows local record
     await p.route(`${RPC}/**`, rpcHandler([
