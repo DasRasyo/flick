@@ -46,7 +46,7 @@ export function matchesEvent(result: unknown, path: string, type: string, fields
 export async function confirmedEvent(c: FlickConfig, tx: { hash: string; deliverTx?: unknown },
   type: string, fields: Record<string, string>): Promise<boolean> {
   if (matchesEvent(tx.deliverTx, c.realmPath, type, fields)) return true;
-  if (c.rpcProxy || !tx.hash) return false;
+  if (!tx.hash) return false;
   try {
     const r = await getTx(c, tx.hash);
     return matchesEvent(r.tx_result, c.realmPath, type, fields);

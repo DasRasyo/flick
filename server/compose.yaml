@@ -22,6 +22,7 @@ services:
       GNOKEY_HOME: /keys
       DB_PATH: /data/budget.sqlite
     volumes:
+      - ./rpc:/app/rpc:ro
       - ./keybases/attester:/keys
       - budget:/data
       - ipc:/run/flick
@@ -43,6 +44,7 @@ services:
       HOST: 0.0.0.0
       PORT: 8787
     volumes:
+      - ./rpc:/app/rpc:ro
       - ./keybases/relayer:/keys
       - data:/data
       - ipc:/run/flick:ro

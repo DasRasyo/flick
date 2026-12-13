@@ -339,6 +339,25 @@ describe("HTTP API", () => {
     expect(forwarded).toHaveLength(3);
   });
 
+  it("only serves verified Flick events for a canonical transaction hash", async () => {
+    const hash = Buffer.alloc(32, 1).toString("base64");
+    const own = { pkg_path: REALM, type: "Paid" };
+    const events = [own, { pkg_path: "other", type: "Other" }];
+    const result = { height: "7", hash, tx: "raw", tx_result: { ResponseBase: { Error: null, Events: events } } };
+    const rpc = new RpcClient("http://rpc", async () => ({ok:true, status:200, json: async () => ({result})}));
+    await setup({}, {rpc});
+    const ask = (params: Record<string, unknown>) => app.inject({
+      method: "POST", url: "/api/rpc", payload: { id: 77, method: "tx", params },
+    });
+    expect((await ask({hash:"short"})).statusCode).toBe(400);
+    expect((await ask({hash,extra:true})).statusCode).toBe(400);
+    const response = await ask({hash});
+    expect(response.json()).toEqual({jsonrpc:"2.0",id:77,result:{ hash, height:"7",
+      tx_result:{ResponseBase:{Error:null,Events:[own],Data:null}} }});
+    events.shift();
+    expect((await ask({hash})).statusCode).toBe(404);
+  });
+
   it("RPC proxy allows auth/gasprice (no data)", async () => {
     await setup();
     const r = await app.inject({ method: "POST", url: "/api/rpc", payload: { jsonrpc: "2.0", id: 2, method: "abci_query", params: { path: "auth/gasprice", data: "" } } });

@@ -102,21 +102,26 @@ export const defaultExec: ExecFn = (file, args, stdin, timeoutMs) =>
   });
 
 // gnokey prints plain JSON events (without the RPC's @type field).
-function eventAttrs(out: string, realm: string, type: string, handle: string): Record<string, string>[] | undefined {
+function cliEvents(out: string): unknown {
   const line = /^EVENTS:[ \t]*(\[.*\])$/m.exec(out)?.[1];
-  if (!line) return;
+  if (line) {
+    try { return JSON.parse(line); } catch { /* no usable events */ }
+  }
+}
+
+function eventAttrs(events: unknown, realm: string, type: string, handle?: string): Record<string, string>[] | undefined {
+  if (!Array.isArray(events)) return;
   try {
-    const events = JSON.parse(line) as Array<{ type: string; pkg_path: string; attrs: Array<{ key: string; value: string }> }>;
     return events.filter(e => e.pkg_path === realm && e.type === type)
-      .map(e => Object.fromEntries(e.attrs.map(a => [a.key, a.value])))
-      .filter(a => a.handle === handle);
+      .map(e => Object.fromEntries(e.attrs.map((a: { key: string; value: string }) => [a.key, a.value])))
+      .filter(a => handle === undefined || a.handle === handle);
   } catch {
     return;
   }
 }
 
-function bindPayout(out: string, realm: string, handle: string, address: string): TxResult["bindPayout"] {
-  const rows = eventAttrs(out, realm, "Bound", handle);
+function bindPayout(events: unknown, realm: string, handle: string, address: string): TxResult["bindPayout"] {
+  const rows = eventAttrs(events, realm, "Bound", handle);
   const event = rows?.[0];
   if (!event || rows?.length !== 1 || event.address !== address ||
       !/^[0-5]$/.test(event.delivered ?? "") || !/^(0|[1-9]\d*)$/.test(event.deliveredAmount ?? "")) return;
@@ -237,6 +242,10 @@ export function isVmPanic(out: string): boolean {
   return /VM panic/.test(out);
 }
 
+function transportFailure(reason: string): boolean {
+  return /connection refused|no such host|network is unreachable|post failed|bad gateway|service unavailable|too many requests|HTTP (?:429|5\d\d)/i.test(reason);
+}
+
 export class GnokeyClient implements TxSender {
   private readonly queue: PriorityQueue;
   private priceCache: { at: number; value: { amount: bigint; gas: bigint } } | null = null;
@@ -349,13 +358,13 @@ export class GnokeyClient implements TxSender {
     return a;
   }
 
-  private tailArgs(role: Role): string[] {
+  private tailArgs(role: Role, remote: string): string[] {
     return [
       "-broadcast",
       "-chainid",
       this.opts.chainId,
       "-remote",
-      this.opts.remote,
+      remote,
       "-home",
       this.opts.home,
       "-insecure-password-stdin",
@@ -371,17 +380,62 @@ export class GnokeyClient implements TxSender {
   private async simulateUnlocked(role: Role, func: string, args: string[], execTimeoutMs?: number): Promise<SimResult> {
     const cap = this.opts.simulateGasCap;
     const fee = await this.feeForGas(cap);
-    const r = await this.run(
-      [...this.baseArgs(func, args), "-gas-wanted", String(cap), "-gas-fee", `${fee}ugnot`, "-simulate", "only", ...this.tailArgs(role)],
-      execTimeoutMs === undefined ? this.opts.timeoutMs : Math.min(execTimeoutMs, this.opts.timeoutMs),
-    );
-    const out = r.stdout + "\n" + r.stderr;
-    const p = parseGnokeyOutput(out);
-    if (r.code !== 0 || !p.ok || p.gasUsed === null) {
+    const pool = this.rpc?.pool;
+    const budget = Math.min(execTimeoutMs ?? this.opts.timeoutMs, this.opts.timeoutMs);
+    const until = Date.now() + budget;
+    // Only the dry run can move to another node. All attempts share one deadline.
+    for (;;) {
+      const remote = pool ? await pool.select(until) : this.opts.remote;
+      const left = pool ? until - Date.now() : budget;
+      if (left <= 0) throw new DeadlineError();
+      const r = await this.run(
+        [...this.baseArgs(func, args), "-gas-wanted", String(cap), "-gas-fee", `${fee}ugnot`, "-simulate", "only", ...this.tailArgs(role, remote)],
+        pool ? Math.min(left, 12_000) : left,
+      );
+      const out = r.stdout + "\n" + r.stderr;
+      const p = parseGnokeyOutput(out);
+      if (r.code === 0 && p.ok && p.gasUsed !== null) return { gasUsed: p.gasUsed, returned: p.returned };
       const reason = p.error ?? "simulation failed";
-      throw new TxError(`${func} simulation failed: ${reason}`, "simulate", reason, isVmPanic(out));
+      const panic = isVmPanic(out);
+      if (pool && !panic && (r.timedOut || isUnknownOutcome(reason) || transportFailure(reason))) {
+        pool.failed(remote);
+        if (Date.now() < until) continue;
+      }
+      throw new TxError(`${func} simulation failed: ${reason}`, "simulate", reason, panic);
     }
-    return { gasUsed: p.gasUsed, returned: p.returned };
+  }
+
+  /** An interrupted CLI may still have printed the hash. Confirm both the hash and the realm event. */
+  private async recover(hash: string, func: string, args: string[], gasWanted: number, fee: bigint,
+    sim: SimResult): Promise<TxResult | undefined> {
+    const receipt = await this.rpc?.receipt(hash).catch(() => undefined);
+    if (!receipt || receipt.base.Error !== null) return;
+    const events = receipt.base.Events;
+    const realm = this.opts.realmPath;
+    const result: TxResult = {
+      txHash: hash, height: receipt.height, gasWanted, fee, returned: null,
+      gasUsed: Number.isSafeInteger(receipt.gasUsed) && receipt.gasUsed >= 0 ? receipt.gasUsed : sim.gasUsed,
+    };
+    switch (func) {
+      case "Bind":
+        result.bindPayout = bindPayout(events, realm, args[0]!, args[1]!);
+        if (!result.bindPayout) return;
+        break;
+      case "ClaimLink":
+        if (!eventAttrs(events, realm, "Claimed")?.some(a => a.id === args[0] && a.to === args[1])) return;
+        break;
+      case "ClaimPending": {
+        const ids = eventAttrs(events, realm, "Claimed", args[0])?.map(a => Number(a.id));
+        if (!ids?.length || ids.length > Number(args[1]) || ids.some(id => !Number.isSafeInteger(id) || id < 1)) return;
+        result.claimedIds = ids;
+        break;
+      }
+      case "Refund":
+        if (!eventAttrs(events, realm, "Refunded")?.some(a => a.id === args[0])) return;
+        break;
+      default: return;
+    }
+    return result;
   }
 
   simulate(role: Role, func: string, args: string[], opts?: GnokeySimOptions): Promise<SimResult> {
@@ -405,7 +459,10 @@ export class GnokeyClient implements TxSender {
       const fee = plan.fee;
       // -simulate test: gnokey re-simulates with the final gas and refuses to
       // broadcast if the state changed and the call would now fail.
+      const pool = this.rpc?.pool;
+      const remote = pool ? await pool.select() : this.opts.remote;
       await opts?.beforeBroadcast?.();
+      if (opts?.signal?.aborted) throw new DeadlineError();
       const r = await this.run([
         ...this.baseArgs(func, args),
         "-gas-wanted",
@@ -414,7 +471,7 @@ export class GnokeyClient implements TxSender {
         `${fee}ugnot`,
         "-simulate",
         "test",
-        ...this.tailArgs(role),
+        ...this.tailArgs(role, remote),
       ]);
       const out = r.stdout + "\n" + r.stderr;
       const p = parseGnokeyOutput(out);
@@ -422,13 +479,23 @@ export class GnokeyClient implements TxSender {
         const reason = p.error ?? "broadcast failed";
         const panic = isVmPanic(out);
         // No clear answer (killed by the timeout, transport timeout/reset): it may still be committed.
-        const unknown = !panic && (r.timedOut === true || isUnknownOutcome(reason));
+        const unknown = !panic && (r.timedOut === true || isUnknownOutcome(reason) ||
+          !!pool && (transportFailure(reason) || r.code === 0 || !!p.txHash));
+        if (unknown) {
+          // Never retry a broadcast. Look up its receipt through another healthy node.
+          if (r.timedOut || isUnknownOutcome(reason) || transportFailure(reason)) pool?.failed(remote);
+          if (p.txHash) {
+            const recovered = await this.recover(p.txHash, func, args, gasWanted, fee, sim);
+            if (recovered) return recovered;
+          }
+        }
         throw new TxError(`${func} broadcast failed: ${reason}`, "broadcast", reason, panic, unknown);
       }
+      const events = cliEvents(out);
       this.log.info("tx committed", { func, role, txHash: p.txHash, height: p.height, gasUsed: p.gasUsed, fee: fee.toString() });
       return {
-        claimedIds: func === "ClaimPending" ? eventAttrs(out, this.opts.realmPath, "Claimed", args[0]!)?.map(a => Number(a.id)) : undefined,
-        bindPayout: func === "Bind" ? bindPayout(out, this.opts.realmPath, args[0]!, args[1]!) : undefined,
+        claimedIds: func === "ClaimPending" ? eventAttrs(events, this.opts.realmPath, "Claimed", args[0]!)?.map(a => Number(a.id)) : undefined,
+        bindPayout: func === "Bind" ? bindPayout(events, this.opts.realmPath, args[0]!, args[1]!) : undefined,
         txHash: p.txHash,
         height: p.height,
         gasUsed: p.gasUsed ?? sim.gasUsed,

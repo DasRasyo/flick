@@ -74,16 +74,25 @@ describe('tx result helpers', () => {
     expect(matchesEvent({ events }, path, 'Created', fields)).toBe(false);
   });
 
+  it('rejects a receipt returned for another transaction by the read proxy', async () => {
+    const cfg = { ...parseConfig(dev), rpcProxy: true };
+    vi.stubGlobal('fetch', async () => Response.json({ result: { hash: 'wrong', tx_result: DELIVER } }));
+    try {
+      expect(await confirmedEvent(cfg, { hash: 'ab'.repeat(32) }, 'Created', {id: '1'})).toBe(false);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
   it('checks hash-only replies by transaction and never infers delivery from a missing result', async () => {
     const cfg = parseConfig(dev);
     const tx = { hash: 'ff'.repeat(32) };
     const fields = { id: '1' };
-    const fetchTx = vi.fn(async (_url: string, _init: RequestInit) =>
-      Response.json({ result: { tx_result: DELIVER } }));
+    const fetchTx = vi.fn(async (_url: string, init: RequestInit) =>
+      Response.json({ result: { hash: JSON.parse(String(init.body)).params.hash, tx_result: DELIVER } }));
     vi.stubGlobal('fetch', fetchTx);
     try {
-      expect(await confirmedEvent({ ...cfg, rpcProxy: true }, tx, 'Created', fields)).toBe(false);
-      expect(fetchTx).not.toHaveBeenCalled();
+      expect(await confirmedEvent({ ...cfg, rpcProxy: true }, tx, 'Created', fields)).toBe(true);
+      expect(fetchTx.mock.calls[0]![0]).toBe(cfg.serverUrl + '/api/rpc');
+      fetchTx.mockClear();
       expect(await confirmedEvent(cfg, tx, 'Created', fields)).toBe(true);
       const body = JSON.parse(String(fetchTx.mock.calls[0]![1].body));
       expect(body.params.hash).toBe(btoa('\xff'.repeat(32)));

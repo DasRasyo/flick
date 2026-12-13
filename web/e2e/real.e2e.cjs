@@ -75,6 +75,11 @@ async function walletContext(b, addr) {
   const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } });
   await ctx.exposeFunction('__gnokeyCall', gnokeyCall);
   await ctx.addInitScript(wallet(addr));
+  // Exercise the same read route as the Onyx site, with the local API.
+  await ctx.route('**/config.json', async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), rpcProxy: true } });
+  });
   return ctx;
 }
 

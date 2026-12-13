@@ -7,7 +7,7 @@ Setup and env: `server/README.md`, `server/.env.example`. Deviations: `server/NO
 
 | Path | Role |
 | --- | --- |
-| `src/chain/rpc.ts` | JSON-RPC client: `abci_query`, `status` (chain id) |
+| `src/chain/rpc.ts` | JSON-RPC client with [live provider rotation](operations.md#switching-rpc-providers-on-the-server) and read-only receipt recovery |
 | `src/chain/qeval.ts` | parse `("<go string>" string)` results, Go unquoting, safe expression args |
 | `src/chain/realm.ts` | typed realm reads (`EnvelopeOf`, `IntentStatus(sender,id)`, `BindingOf`, ...) |
 | `src/chain/gnokey.ts` | transactions via gnokey: simulate → broadcast (gas × `GAS_MULTIPLIER` 1.15, ceil fee, capped at the relay fee(s) earned but never below simulated × 1.05), one prioritized bounded queue |

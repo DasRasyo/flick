@@ -80,6 +80,7 @@ describe.runIf(RUN)("integration (local gnodev)", () => {
   let minFee: number;
 
   beforeAll(async () => {
+    await rpc.useProviders(CHAIN_ID, [RPC]);
     const list = await defaultExec(GNOKEY, ["list", "-home", KEYS], "", 10_000);
     const addrOf = (name: string) => new RegExp(`\\d+\\. ${name} \\(local\\) - addr: (g1[0-9a-z]+)`).exec(list.stdout)![1]!;
     alice = addrOf("alice");
@@ -158,6 +159,12 @@ describe.runIf(RUN)("integration (local gnodev)", () => {
     const r = await app.inject({ method: "POST", url: "/relay/claim", payload: { id, to: bob, sig } });
     expect(r.statusCode, r.body).toBe(200);
     expect(r.json()).toEqual({ txHash: expect.any(String), height: expect.any(Number) });
+    const receipt = await app.inject({ method: "POST", url: "/api/rpc", payload: {
+      id: 7, method: "tx", params: { hash: r.json().txHash },
+    } });
+    expect(receipt.statusCode, receipt.body).toBe(200);
+    expect(receipt.json().result.tx_result.ResponseBase.Events).toContainEqual(
+      expect.objectContaining({ pkg_path: REALM, type: "Claimed" }));
     expect(await balance(bob)).toBe(before + BigInt(amount));
     expect(await chain.envelopeOf(id)).toBeNull();
 

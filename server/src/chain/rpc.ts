@@ -1,5 +1,7 @@
 // JSON-RPC client for a Gno.land (tm2) node: abci_query and status.
 
+import { RpcPool, type RpcRead } from "./rpc-pool.js";
+
 export class RpcError extends Error {
   constructor(
     message: string,
@@ -19,6 +21,9 @@ export type FetchLike = (url: string, init: { method: string; headers: Record<st
 
 export class RpcClient {
   private id = 0;
+  private active?: RpcPool;
+
+  get pool() { return this.active; }
 
   constructor(
     readonly url: string,
@@ -26,12 +31,46 @@ export class RpcClient {
     private readonly timeoutMs = 10_000,
   ) {}
 
-  /** Raw JSON-RPC call; returns the parsed response body. */
-  async call(method: string, params: Record<string, unknown>): Promise<unknown> {
-    const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), this.timeoutMs);
+  // Swap atomically only after a usable endpoint answers on the intended chain.
+  async useProviders(chainId: string, urls: string[]): Promise<void> {
+    const candidate = new RpcPool(urls, chainId, this.request.bind(this));
+    await candidate.select();
+    this.active = candidate;
+  }
+
+  async call(method: RpcRead, params: Record<string, unknown>): Promise<unknown> {
+    if (!this.active) return this.request(this.url, method, params, this.timeoutMs);
     try {
-      const res = await this.fetchFn(this.url, {
+      return await this.active.read(method, params, this.timeoutMs);
+    } catch {
+      throw new RpcError("no synchronized RPC for " + method, "network");
+    }
+  }
+
+  /** Never infer a successful broadcast from an index miss or an unrelated receipt. */
+  async receipt(hash: string) {
+    if (!/^[A-Za-z0-9+/]{43}=$/.test(hash) || Buffer.from(hash, "base64").toString("base64") !== hash) {
+      throw new RpcError("invalid transaction hash", "query");
+    }
+    const body = await this.call("tx", { hash }) as { result?: {
+      hash?: string; height?: string; tx_result?: { GasUsed?: string; ResponseBase?: {
+        Error: unknown; Events: unknown; Data: string | null;
+      } };
+    } };
+    const result = body?.result;
+    const height = Number(result?.height);
+    const base = result?.tx_result?.ResponseBase;
+    if (result?.hash !== hash || !Number.isSafeInteger(height) || height <= 0 || !base || !("Error" in base)) {
+      throw new RpcError("unconfirmed transaction", "query");
+    }
+    return { hash, height, base, gasUsed: Number(result.tx_result?.GasUsed) };
+  }
+
+  private async request(url: string, method: RpcRead, params: Record<string, unknown>, timeout: number): Promise<unknown> {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), timeout);
+    try {
+      const res = await this.fetchFn(url, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ jsonrpc: "2.0", id: ++this.id, method, params }),

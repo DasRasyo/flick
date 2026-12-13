@@ -4,6 +4,7 @@ import { dirname } from "node:path";
 import { LocalAttester } from "./attester.js";
 import { checkOnlineKey, signingClient } from "./chain/online-key.js";
 import { RealmReader } from "./chain/realm.js";
+import { watchProviders } from "./chain/rpc-file.js";
 import { balanceUgnot, RpcClient } from "./chain/rpc.js";
 import { loadConfig } from "./config.js";
 import { StartupChecks } from "./health.js";
@@ -15,6 +16,7 @@ async function start() {
   const cfg = loadConfig(process.env, "signer");
   const log = createLogger(cfg.logLevel);
   const rpc = new RpcClient(cfg.rpcUrl);
+  const stopProviders = await watchProviders(rpc, cfg.chainId, log);
   const chain = new RealmReader(rpc, cfg.realmPath);
   const tx = signingClient(cfg, rpc, log);
   const address = await checkOnlineKey(tx, chain, "attester");
@@ -35,6 +37,7 @@ async function start() {
   const timer = setInterval(() => void service.status(), 30_000);
   const stop = async () => {
     clearInterval(timer);
+    stopProviders();
     await app.close();
     db.close();
   };

@@ -33,7 +33,7 @@ export class RpcChainEvents implements ChainEvents {
     private readonly realmPath: string,
   ) {}
 
-  private async result(method: string, params: Record<string, unknown>): Promise<Record<string, unknown>> {
+  private async result(method: "status" | "blockchain" | "block_results", params: Record<string, unknown>): Promise<Record<string, unknown>> {
     const body = (await this.rpc.call(method, params)) as { result?: unknown; error?: { code?: number; message?: string } };
     if (body?.error) throw new RpcUnsupportedError(`${method}: ${String(body.error.message ?? "rpc error").slice(0, 80)}`);
     if (!body?.result || typeof body.result !== "object") throw new RpcError(`malformed ${method} response`, "network");

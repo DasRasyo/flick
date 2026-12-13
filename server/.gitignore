@@ -5,3 +5,5 @@ data/
 *.sqlite
 *.sqlite-*
 coverage/
+/rpc/*
+!/rpc/onyx-1.example

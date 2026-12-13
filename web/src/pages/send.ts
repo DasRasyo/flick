@@ -407,7 +407,7 @@ async function findEnvelopeId(hash: string, deliverTx: unknown, sender: string, 
   const direct = createdEnvelopeId(deliverTx, c.realmPath);
   if (direct !== null) return direct;
   const deadline = Date.now() + 15_000;
-  if (hash && !c.rpcProxy && !signal.aborted) {
+  if (hash && !signal.aborted) {
     try {
       const r = await getTx(c, hash);
       const fromTx = createdEnvelopeId(r.tx_result, c.realmPath);

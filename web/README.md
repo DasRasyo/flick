@@ -48,11 +48,11 @@ The config is fetched at runtime from `/config.json`. Fields:
 | `network` | `dev` \| `onyx` \| `mainnet` (badge + defaults) |
 | `chainId` | Chain id Adena must be on; also part of the claim message |
 | `chainName` | Optional; name used when asking Adena to add the network |
-| `rpcUrl` | Tendermint RPC for reads (`abci_query`) and tx lookups |
+| `rpcUrl` | Public RPC offered to Adena when adding a network. Used for direct reads when the proxy is off |
 | `realmPath` | e.g. `gno.land/r/<deployer>/flick` |
 | `serverUrl` | Flick server (relay + bot API) |
 | `gnowebUrl` | gnoweb base URL for "view on chain" links |
-| `rpcProxy` | Optional `true`: send reads through `${serverUrl}/api/rpc` (for RPCs without CORS) |
+| `rpcProxy` | Set to `true` for chain reads and receipt lookups through the [server provider list](../docs/operations.md#switching-rpc-providers-on-the-server) |
 | `gasWanted`, `gasFeeUgnot` | Optional; defaults `60000000` and `60000`. Flick's own calls use fixed per-call limits (`src/lib/gas.ts`: CreateLink, Pay, PayIfUnchanged, Cancel, Rebind 25M; ClaimLink 30M; SendToHandle 40M); `gasWanted` covers any other call. The fee attached is `ceil(gas × price / gas unit)` from the chain’s `auth/gasprice` (e.g. `{"gas":"1000","price":"1ugnot"}` → 0.025 GNOT for CreateLink), shown exactly on /send and /confirm (tm2 deducts the whole attached fee). When that query fails the fallback is `gasFeeUgnot` scaled to the call. A fee above **1 GNOT**, or a gas price above **15 ugnot per 1000 gas** (like the server's `MAX_GAS_PRICE_UGNOT_PER_1000`), is refused (protects against a hostile RPC or proxy reporting a huge gas price) |
 | `explorerTxUrl` | Optional tx link template containing `{hash}` |
 | `discordInviteUrl` | Optional https link that adds the bot to a Discord server (shows “Add Flick to your Discord server” on the landing page and footer) |
@@ -90,9 +90,9 @@ Examples (JSON has no comments, so they live here):
 // Onyx testnet (its RPC sends Access-Control-Allow-Origin: *, so direct reads work)
 {
   "network": "onyx", "chainId": "onyx-1", "chainName": "Onyx testnet",
-  "rpcUrl": "https://rpc.latest.testnets.gno.land:443",
+  "rpcUrl": "https://rpc.onyx-1.gno.aviaone.com:443",
   "realmPath": "gno.land/r/<deployer g1 address>/flick",
-  "serverUrl": "https://api.<your-domain>", "gnowebUrl": "https://onyx.testnets.gno.land", "rpcProxy": false
+  "serverUrl": "https://api.<your-domain>", "gnowebUrl": "https://onyx.testnets.gno.land", "rpcProxy": true
 }
 
 // Mainnet (RPC sends Access-Control-Allow-Origin: *)

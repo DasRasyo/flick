@@ -52,6 +52,30 @@ Restrict the environment files to the operator and the keybase directories to th
 - The signer checks the attester balance every 30 seconds and around each submission. A drop of at least 2 GNOT from the peak within ten minutes pauses new bindings for 15 minutes. Below 1 GNOT they stay paused until replenished. Unknown balance blocks new bindings. Configure `BIND_DROP_UGNOT` and `BIND_RESERVE_UGNOT` on the signer. These are starting values for the 10 GNOT Onyx trial. A burst of genuine first-time users can also trigger the pause. Review the actual costs before changing the values.
 - Pause state and balance samples persist across restarts. The API retries an undelivered state notification after a minute while that state persists. Check `linking` on `/api/health` for `ready`, `rapid_drop`, `low_balance`, `unavailable` or `not_configured`. A pause marks health degraded. Claims, refunds and existing bindings stay available. An operator can keep linking paused by stopping just the signer.
 
+## Switching RPC providers on the server
+
+From the repository root on the Onyx host, run these commands before starting Compose. The first command creates the local list once and preserves any existing edits. The check uses Bash, curl and jq. It only reads block status.
+
+```sh
+scripts/onyx-rpc.sh init
+scripts/onyx-rpc.sh check
+scripts/onyx-rpc.sh list
+```
+
+To add a provider while running, replace the example URL below with a working public Onyx RPC. The helper checks the chain, synchronization and time before appending a new address. Edit the text file directly to remove a provider or change its priority. Keep one HTTPS URL per line, preferred provider first, with no credentials, query strings or fragments.
+
+```sh
+scripts/onyx-rpc.sh add https://rpc.example.org
+nano server/rpc/onyx-1.txt
+docker compose -f server/compose.yaml -p flick-onyx logs --tail 30 api signer
+```
+
+Both services mount the directory read-only. They check for changes every five seconds and log `RPC list active` with the number of entries after a candidate passes a status check. An unreadable, malformed or entirely unavailable replacement leaves the current list running. Fix the file before restarting. A process starting with a bad list refuses to start. Without a file at startup it uses the single `RPC_URL` setting. Keep that setting valid in both environments. Live files are excluded from Git and Docker builds. For mainnet, use a separate `server/rpc/gnoland-1.txt` with mainnet providers only.
+
+The first responsive node on the expected chain wins. Nodes must be synchronized and their latest block must be no older than 60 seconds and no more than 30 seconds ahead. The client checks health on demand, shares checks for ten seconds and retries a failed provider after 30 seconds. Explicit block height requests always refresh. Reads have a shared ten-second deadline by default. A dry run can change providers after a transport failure. A broadcast is attempted once. If the response is lost, a hash can be used to verify matching receipt events. Without confirmation, check the chain before attempting another payment.
+
+For the web app set `rpcProxy` to `true` as in the Onyx example. Keep `RPC_PROXY_ENABLED=true` on the API. Website reads and transaction lookups use the active server list without a frontend rebuild. This requires an available API. Adena controls its own network for signing and sending. Its network settings and the operator's deployment CLI (`FLICK_RPC`) stay independent of this file.
+
 ## Tracking operating costs on Onyx
 
 Record the relayer and active attester balances at the start and end of the same test period, along with top-ups, withdrawals and successful deliveries. Use `relayerBalance` and `attesterBalance` from `/api/health` in ugnot. Check that both readings refer to the same addresses. Start a new period after a signer change.
@@ -68,7 +92,9 @@ For each wallet, net spend equals opening balance plus top-ups minus withdrawals
 
 ## Local review record, 13 December 2026
 
-Both builds and `scripts/review.sh` passed with 32 realm tests, 515 server unit tests, 204 web unit tests, 11 integration tests, 15 local-chain browser checks and 338 browser checks with simulated responses. The 11 integration tests ran separately on gnodev. The realm also passed `gno lint`. Both Go helpers passed `go vet` using the local Gno 1.8.0 checkout for the fixture generator. Regenerated test signatures matched the checked-in fixtures.
+Both builds and the local test suites passed with 32 realm tests, 531 server unit tests, 205 web unit tests, 11 integration tests, 15 local-chain browser checks and 338 browser checks with simulated responses. The 11 integration tests ran separately on gnodev. The realm also passed `gno lint`. Both Go helpers passed `go vet` using the local Gno 1.8.0 checkout for the fixture generator. Regenerated test signatures matched the checked-in fixtures.
+
+The RPC update tested provider outages, stale blocks, wrong chain IDs, list changes during operation, receipt matching and lost broadcast responses. The integration suite checks that the event scanner reads a fresh block height immediately after settlement. The local-chain browser tests used the read proxy.
 
 The eighth pass checked a gas price refresh during simulation, failed Discord direct messages, claim retries, historical receipts, mobile layout, countdown cleanup and numeric ID boundaries. The final change to the Go fixture generator was tested separately with missing, interrupted and valid input.
 

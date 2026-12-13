@@ -183,8 +183,7 @@ handle to bob through `/api/link`, and runs a keeper pass. Override with `IT_RPC
   gives the token back (after a realm refusal at most 3 times).
 - Strict input validation (bech32 checksum, hex lengths, handle format) before any chain call;
   per-IP rate limits; CORS only for `WEB_ORIGIN`; security headers via helmet; 8 KB body limit.
-- The RPC proxy forwards only `abci_query` on `vm/qeval` / `vm/qrender` of `REALM_PATH`, and
-  `auth/gasprice` (no data).
+- The RPC proxy handles realm reads, gas prices and receipt lookups for this realm. See [provider rotation](../docs/operations.md#switching-rpc-providers-on-the-server).
 - Each process serializes its own gnokey work in a prioritized queue (Bind first, then the broadcast of
   user-facing relayer work whose simulation already ran, then new user-facing simulations,
   then keeper work); relayer work is refused with 503 `busy` when 20 jobs wait (Bind: 40).

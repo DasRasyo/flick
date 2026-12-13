@@ -33,7 +33,7 @@ The video shows a team-controlled address starting at zero. The receipt on <DEMO
 - **Payment requests.** If two wallets approve the same outstanding amount, the realm checks the recorded total before forwarding funds. A stale approval fails. Open requests still accept independent contributions.
 - **Recovery.** Senders can cancel unclaimed transfers. Anyone can trigger a return to the sender after expiry. An administrative pause leaves claims, cancellations and refunds available. The realm also supports payment requests and exposes live statistics on gnoweb.
 - **Operating costs.** Local measurements put a typical envelope at roughly 300–450 bytes, down from about 5.5 KB. The first write into a new bucket costs more. Relay fees and storage refunds help cover claim costs. Actual network prices and hosting costs determine whether the service breaks even.
-- **Verification.** Local checks passed for 32 realm tests, 515 server unit tests, 204 web unit tests and 11 integration tests. Browser coverage includes 15 checks on a disposable local chain and 338 checks with simulated responses. The review was internal.
+- **Verification.** Local checks passed for 32 realm tests, 531 server unit tests, 205 web unit tests and 11 integration tests. Browser coverage includes 15 checks on a disposable local chain and 338 checks with simulated responses. The review was internal.
 
 ## Deployment and source
 

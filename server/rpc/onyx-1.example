@@ -1,0 +1,6 @@
+# Onyx only. First healthy URL wins. One HTTPS address per line.
+https://rpc.onyx-1.gno.aviaone.com
+https://gnoland-onyx-rpc.hazennetworksolutions.com
+https://gnoland-testnet-rpc.itrocket.net
+https://gnoland-testnet-rpc.cogwheel.zone
+https://gno.rpc.testnet.cumulo.me

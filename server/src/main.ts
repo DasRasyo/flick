@@ -9,6 +9,7 @@ import { BotStore } from "./bot/store.js";
 import { RpcChainEvents } from "./chain/events.js";
 import { checkOnlineKey, signingClient } from "./chain/online-key.js";
 import { RealmReader } from "./chain/realm.js";
+import { watchProviders } from "./chain/rpc-file.js";
 import { balanceUgnot, RpcClient } from "./chain/rpc.js";
 import { assertBindSecret, loadConfig, PRODUCTION_CHAIN_IDS } from "./config.js";
 import { FundsMonitor, isExecutableFile, StartupChecks, withTimeout } from "./health.js";
@@ -28,6 +29,7 @@ async function main() {
     process.exit(1);
   }
   const rpc = new RpcClient(cfg.rpcUrl);
+  const stopProviders = await watchProviders(rpc, cfg.chainId, log);
   const chain = new RealmReader(rpc, cfg.realmPath);
   const tx = signingClient(cfg, rpc, log);
   if (PRODUCTION_CHAIN_IDS.includes(cfg.chainId) || cfg.attesterSocket) {
@@ -46,7 +48,7 @@ async function main() {
 
   // Shutdown is wired before anything slow, so SIGTERM always works; it is
   // also the path for fatal findings of the background checks (exit code 1).
-  const stops: Array<() => Promise<void> | void> = [];
+  const stops: Array<() => Promise<void> | void> = [stopProviders];
   let app: FastifyInstance | null = null;
   let store: BotStore | null = null;
   let closing = false;

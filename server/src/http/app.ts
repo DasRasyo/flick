@@ -207,11 +207,24 @@ export async function buildApp(d: AppDeps): Promise<FastifyInstance> {
       return { ...body, id: typeof id === "number" || typeof id === "string" ? id : null };
     };
     app.post("/api/rpc", { config: rl(lim.rpc) }, async (req) => {
-      const b = req.body as { jsonrpc?: unknown; id?: unknown; method?: unknown; params?: { path?: unknown; data?: unknown } } | null;
-      if (!b || typeof b !== "object" || b.method !== "abci_query" || !b.params || typeof b.params !== "object") {
-        throw new ApiError(400, "bad_method", "Only abci_query is allowed.");
+      const b = req.body as { id?: unknown; method?: unknown; params?: { path?: unknown; data?: unknown; hash?: unknown } } | null;
+      if (!b?.params || typeof b.params !== "object" || (b.method !== "abci_query" && b.method !== "tx")) {
+        throw new ApiError(400, "bad_method", "Only read queries and receipt lookups are allowed.");
       }
-      return forward(b.id, b.params.path, b.params.data);
+      if (b.method === "abci_query") return forward(b.id, b.params.path, b.params.data);
+      const hash = b.params.hash;
+      if (typeof hash !== "string" || Object.keys(b.params).length !== 1 ||
+          !/^[A-Za-z0-9+/]{43}=$/.test(hash) || Buffer.from(hash, "base64").toString("base64") !== hash) {
+        throw new ApiError(400, "bad_data", "Expected a 32-byte transaction hash in base64.");
+      }
+      const { height, base } = await d.rpc.receipt(hash);
+      const events = Array.isArray(base.Events) ? base.Events.filter(e => e?.pkg_path === d.realmPath) : [];
+      if (!events.length || base.Error !== null) throw new ApiError(404, "no_receipt", "No confirmed Flick receipt.");
+      // Never return the raw transaction or events of other realms.
+      return {
+        jsonrpc: "2.0", id: typeof b.id === "number" || typeof b.id === "string" ? b.id : null,
+        result: { hash, height: String(height), tx_result: { ResponseBase: { Error: null, Events: events, Data: null } } },
+      };
     });
     app.get<{ Querystring: { path?: string; data?: string } }>("/api/rpc", { config: rl(lim.rpc) }, async (req) => {
       return forward(1, req.query.path, req.query.data);
