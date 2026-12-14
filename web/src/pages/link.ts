@@ -238,6 +238,7 @@ export default function link(ctx: PageCtx) {
           pageHead(t('link.done.title'), lead, t('link.done.eyebrow')),
           card(
             h('p', null, t('link.done.to'), ' ', addr(destination, true)),
+            res.delivered > 0 ? h('p', null, h('strong', null, t('claim.done.next', { network: cfg().chainName }))) : null,
             res.remaining === null
               ? notice('info', h('p', null, t('link.done.unknown')))
               : res.remaining > 0

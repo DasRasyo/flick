@@ -8,6 +8,9 @@ import rateLimit from "@fastify/rate-limit";
 import Fastify, { type FastifyInstance } from "fastify";
 import type { BotCore } from "../bot/core.js";
 import type { RpcClient } from "../chain/rpc.js";
+import type { SettlementHistory } from "../chain/history.js";
+import { isEnvelopeId } from "../util/validate.js";
+import { estimate } from "../chain/preview.js";
 import { RpcError } from "../chain/rpc.js";
 import type { ChainReader, TxSender } from "../chain/types.js";
 import { ApiError } from "../errors.js";
@@ -26,6 +29,7 @@ export interface AppDeps {
   chain: ChainReader;
   tx: TxSender;
   rpc: RpcClient;
+  history?: Pick<SettlementHistory, "get">;
   relayer: Relayer;
   core: BotCore;
   funds?: FundsMonitor;
@@ -98,6 +102,23 @@ export async function buildApp(d: AppDeps): Promise<FastifyInstance> {
   app.setNotFoundHandler((_req, reply) => reply.status(404).send({ error: "Not found.", code: "not_found" }));
 
   const rl = (max: number) => ({ rateLimit: { max, timeWindow: 60_000 } });
+
+  app.get<{ Params: { id: string } }>("/api/settlement/:id", { config: rl(lim.rpc) }, async (req, reply) => {
+    reply.header("cache-control", "no-store");
+    const { id } = req.params;
+    if (!isEnvelopeId(id)) throw new ApiError(400, "bad_id", "Invalid envelope.");
+    return { chainId: d.chainId, realm: d.realmPath, id, settlement: d.history?.get(id) ?? null };
+  });
+
+  let previews = 0;
+  app.post("/api/estimate", { config: rl(30), bodyLimit: 2048 }, async (req, reply) => {
+    reply.header("cache-control", "no-store");
+    if (previews >= 4) throw new ApiError(503, "preview_busy", "Retry shortly.");
+    previews++;
+    try {
+      return await estimate(d.rpc, d.chainId, d.realmPath, req.body);
+    } finally { previews--; }
+  });
 
   app.post("/relay/claim", { config: rl(lim.claim) }, async (req) => {
     return d.relayer.claim(parseClaimBody(req.body));

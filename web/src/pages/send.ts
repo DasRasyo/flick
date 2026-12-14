@@ -1,6 +1,6 @@
 import { cfg, wallet } from '../env';
 import { t } from '../i18n';
-import { DEPOSIT_ESTIMATE } from '../lib/fees';
+import { costPreview } from '../ui/costs';
 import { gasFeeFromPrice, currentGasPrice, fallbackGasFee, gasWantedFor, linkRelayFee } from '../lib/gas';
 import { claimUrl, generateLinkKey } from '../lib/linkkey';
 import { envelopesBy, getRealmConfig, type RealmConfig } from '../lib/realm';
@@ -154,15 +154,32 @@ function formView(ctx: PageCtx, redraw: () => void): HTMLElement {
   );
 
   // Rebuilt on every key: deliberately not a live region.
-  const breakdown = h('dl', { class: 'breakdown' });
+  const key = generateLinkKey();
+  const emoji = h('p', { class: 'help', hidden: true }, t('send.emoji'));
+  const costs = costPreview(ctx.signal, () => {
+    const amount = amountValue();
+    if (!rc || rc.paused || amount === null || !memoOk(memoInput.value, MEMO_MAX)) return null;
+    const fee = linkRelayFee(rc.minFee, gasPrice);
+    return { func: 'CreateLink', send: amount + fee, args: [key.pubKeyHex, String(fee), String(state.hours), memoInput.value] };
+  }, () => {
+    const amount = amountValue();
+    const fee = rc ? linkRelayFee(rc.minFee, gasPrice) : null;
+    const raised = rc && fee !== null && fee > rc.minFee;
+    return [
+      bdRow(t('send.bd.recipient'), amount !== null ? gnot(amount, 'amount', true) : '—'),
+      bdRow(t('send.bd.fee'), fee !== null ? gnot(fee, 'amount', true) : '…', 'bd-sub',
+        raised && rc ? t('send.bd.feeRaised', { min: fmtPlain(rc.minFee) }) + ' ' + t('send.bd.feeNote') : t('send.bd.feeNote')),
+    ];
+  });
   const submit = h('button', { type: 'submit', class: 'btn btn-primary btn-lg btn-block' }, t('send.create'));
   const form = h(
     'form',
     { class: 'form', novalidate: true },
     amountField.el,
     memoField.el,
+    emoji,
     expiryGroup,
-    breakdown,
+    costs.el,
     submit,
     status.el,
   );
@@ -196,24 +213,8 @@ function formView(ctx: PageCtx, redraw: () => void): HTMLElement {
     counter.textContent = t('send.noteCounter', { n: bytes, max: MEMO_MAX });
     counter.classList.toggle('is-over', bytes > MEMO_MAX);
     memoField.setError(memoError(memoInput.value, MEMO_MAX));
-    const amount = amountValue();
-    const fee = rc ? linkRelayFee(rc.minFee, gasPrice) : null;
-    const raised = rc !== null && fee !== null && fee > rc.minFee;
-    const row = bdRow;
-    mount(
-      breakdown,
-      row(t('send.bd.recipient'), amount !== null ? gnot(amount, 'amount', true) : '—'),
-      row(
-        t('send.bd.fee'),
-        fee !== null ? gnot(fee, 'amount', true) : '…',
-        'bd-sub',
-        raised && rc ? `${t('send.bd.feeRaised', { min: fmtPlain(rc.minFee) })} ${t('send.bd.feeNote')}` : t('send.bd.feeNote'),
-      ),
-      // Exactly the fee attached to the transaction (tm2 deducts all of it, not just the gas used).
-      row(t('send.bd.network'), gnot(gasFee, 'amount', true), 'bd-sub'),
-      row(t('send.bd.storage'), h('span', null, '≈ ', gnot(DEPOSIT_ESTIMATE, 'amount', true)), 'bd-sub', t('send.bd.storageNote')),
-      row(t('send.bd.total'), amount !== null && fee !== null ? h('span', null, '≈ ', gnot(amount + fee + gasFee + DEPOSIT_ESTIMATE, 'amount', true)) : '—', 'bd-total'),
-    );
+    emoji.hidden = !/[\u{10000}-\u{10ffff}]/u.test(memoInput.value);
+    costs.update();
   };
   amountInput.addEventListener('input', update);
   amountInput.addEventListener('blur', () => {
@@ -277,7 +278,7 @@ function formView(ctx: PageCtx, redraw: () => void): HTMLElement {
         memoInput.focus();
         return;
       }
-      await createLink(ctx, fee, amount, memoInput.value, state.hours, status, form, redraw,
+      await createLink(ctx, key, costs, fee, amount, memoInput.value, state.hours, status, form, redraw,
         (networkFee) => shown.gasFee === networkFee && shown.hours === state.hours &&
           shown.amount === amountInput.value && shown.memo === memoInput.value, loadRc);
     });
@@ -312,6 +313,8 @@ function formView(ctx: PageCtx, redraw: () => void): HTMLElement {
 
 async function createLink(
   ctx: PageCtx,
+  key: ReturnType<typeof generateLinkKey>,
+  costs: ReturnType<typeof costPreview>,
   fee: bigint,
   amount: bigint,
   memo: string,
@@ -334,7 +337,10 @@ async function createLink(
   }
 
   if (ctx.signal.aborted) return;
-  const key = generateLinkKey();
+  if (!await costs.review(account.address)) {
+    status.set('warn', t('cost.review'));
+    return;
+  }
   const record: LinkRecord = {
     id: null,
     pubKeyHex: key.pubKeyHex,
@@ -354,7 +360,7 @@ async function createLink(
   let tx: { hash: string; deliverTx?: unknown };
   try {
     tx = await wallet().call(account.address, 'CreateLink', [key.pubKeyHex, fee.toString(), String(hours), memo], amount + fee, ctx.signal, (networkFee) => {
-      if (!reviewed(networkFee)) return false;
+      if (!costs.current() || !reviewed(networkFee)) return false;
       // Save immediately before signing so a delayed result can be resolved.
       upsertRecord(record);
       staged = true;

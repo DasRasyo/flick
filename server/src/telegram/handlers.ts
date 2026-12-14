@@ -39,6 +39,7 @@ export const START_LINK = "link";
 export const START_REQUEST = "request";
 export const START_HELP = "help";
 /** "Check your private chat" reaction (in Telegram's allowed reaction list). */
+export const ERROR_REACTION = "🤔";
 export const DM_REACTION = "✍";
 
 /**
@@ -156,7 +157,7 @@ function isNonPerson(u: ReplyTarget): boolean {
 
 /** Sends `reply` privately; in the group, a reaction (fallback text) or, if that failed, `reply` itself. */
 async function privately(deps: Deps, userId: string, reply: TgReply, ack: MsgKey = "tg.dmNeutral"): Promise<TgReply> {
-  if (await deps.dm(userId, reply)) return { html: h(ack), react: DM_REACTION };
+  if (await deps.dm(userId, reply)) return { html: h(ack), react: ERROR_REACTION };
   return { html: reply.html, ...(reply.buttons ? { buttons: reply.buttons } : {}) };
 }
 
@@ -170,7 +171,7 @@ export async function handleGroupFlick(core: BotCore, m: GroupFlickInput, deps: 
   if (m.fromSenderChat || NON_PERSON_IDS.has(m.from.id) || m.from.isBot) return { html: h("tg.badSender") };
   const p = parseFlickCommand(m.text);
   if (!p) return privately(deps, m.from.id, { html: h("tg.replyUsage") });
-  if (!m.replyTo) return privately(deps, m.from.id, { html: h("tg.replyNeeded") });
+  if (!m.replyTo) return privately(deps, m.from.id, { html: h("tg.replyNeeded", { command: deps.botUsername ? "/stats@" + deps.botUsername : "/stats" }) });
   if (isNonPerson(m.replyTo)) return privately(deps, m.from.id, { html: h("tg.badTarget") });
   const r = await core.createIntent({
     platform: "telegram",
@@ -182,6 +183,7 @@ export async function handleGroupFlick(core: BotCore, m: GroupFlickInput, deps: 
     amountText: p.amount,
     memo: p.note,
   });
+  if (!r.ok && r.duplicate) return null;
   if (!r.ok && r.choices) return privateChoice(deps, m.from.id, commandReply(core, r));
   if (!r.ok) return privately(deps, m.from.id, { html: escapeHtml(r.error) });
   if (await deps.dm(m.from.id, confirmReply(core, r.intent))) {

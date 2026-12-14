@@ -208,11 +208,13 @@ function resultView(ctx: PageCtx, r: Req, redraw: () => void): HTMLElement {
   };
   live.set('busy', t('request.waiting'));
   // "Keep this page open to see the payment arrive": hidden once it is paid.
+  const recipient = h('span', null, t('request.res.recipient'));
   const keepOpen = h('p', { class: 'help' }, t('request.res.noTx'));
   const head = pageHead(t('request.res.title'), r.amount !== null ? [t('request.res.leadAmount'), ' ', gnot(r.amount)] : t('request.res.leadAny'));
   let stopped = false;
   ctx.signal.addEventListener('abort', () => (stopped = true));
   /** Last status shown: a poll with the same result must not re-announce it (the box is a live region). */
+  let received = 0n;
   let lastMsg = '';
   const show = (kind: 'success' | 'info', msg: string) => {
     if (msg === lastMsg) return;
@@ -231,7 +233,14 @@ function resultView(ctx: PageCtx, r: Req, redraw: () => void): HTMLElement {
           const state = requestPayState(r.amount, s.total, min);
           if (state === 'paid') {
             show('success', t('request.paid', { total: fmt(s.total), payments: tn('count.payments', s.count) }));
+            if (received !== s.total) {
+              received = s.total;
+              recipient.textContent = t('request.res.to');
+              const lead = head.querySelector<HTMLElement>('.lead');
+              if (lead) mount(lead, t('request.res.received'), ' ', gnot(s.total));
+            }
             if (!keepOpen.hidden) {
+              if (r.amount !== null) recipient.parentElement?.before(live.el);
               keepOpen.hidden = true;
               head.before(celebrate());
               const h1 = head.querySelector('h1');
@@ -277,7 +286,7 @@ function resultView(ctx: PageCtx, r: Req, redraw: () => void): HTMLElement {
     { class: 'result' },
     head,
     card(
-      h('p', null, t('request.res.to'), ' ', addr(r.to, true)),
+      h('p', null, recipient, ' ', addr(r.to, true)),
       r.note ? h('p', { class: 'memo-line' }, t('send.res.note'), ' ', h('q', { class: 'memo' }, r.note)) : null,
       h('div', { class: 'link-box' }, linkInput),
       h('div', { class: 'btn-row' }, copyButton(r.link, t('request.copy'), 'btn btn-primary btn-lg'), share),

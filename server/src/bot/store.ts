@@ -163,6 +163,7 @@ CREATE TABLE IF NOT EXISTS intents (
   announced_at INTEGER,
   announce_attempts INTEGER NOT NULL DEFAULT 0
 );
+CREATE INDEX IF NOT EXISTS telegram_messages ON intents(channel_id, reply_to) WHERE platform='telegram';
 CREATE INDEX IF NOT EXISTS intents_status_created ON intents (status, created_at);
 CREATE TABLE IF NOT EXISTS used_nonces (
   nonce TEXT PRIMARY KEY,
@@ -259,6 +260,10 @@ export class BotStore {
                   ORDER BY created_at, id LIMIT ?`)
         .all(after?.createdAt ?? -1, after?.id ?? "", limit) as Row[]
     ).map(toIntent);
+  }
+
+  hasTelegramMessage(chat: string, message: string): boolean {
+    return !!this.db.prepare("SELECT 1 FROM intents WHERE platform='telegram' AND channel_id=? AND reply_to=?").get(chat, message);
   }
 
   /** Pending intents a sender created since `sinceSec`, newest first. */

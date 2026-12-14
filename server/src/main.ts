@@ -6,6 +6,7 @@ import { LinkCheck } from "./bot/link-check.js";
 import { SignerClient } from "./signer-ipc.js";
 import { type Announcer, BotCore } from "./bot/core.js";
 import { BotStore } from "./bot/store.js";
+import { SettlementHistory } from "./chain/history.js";
 import { RpcChainEvents } from "./chain/events.js";
 import { checkOnlineKey, signingClient } from "./chain/online-key.js";
 import { RealmReader } from "./chain/realm.js";
@@ -120,7 +121,10 @@ async function main() {
     stops.push(() => clearInterval(timer));
   }
   const funds = new FundsMonitor(keySource, (a) => balanceUgnot(rpc, a), cfg.minGasBalanceUgnot, 10_000, Date.now, tokens !== null);
+  const history = new SettlementHistory(db.db, events, () => rpc.network(), cfg.chainId, cfg.realmPath, cfg.historyFrom);
+  stops.push(history.start(() => log.warn("Flick history paused, retrying")));
   app = await buildApp({
+    history,
     chainId: cfg.chainId,
     realmPath: cfg.realmPath,
     webOrigin: cfg.webOrigin,

@@ -42,6 +42,7 @@ export interface Config {
   bindTokenTtlSec: number;
   intentTtlSec: number;
   intentPollMs: number;
+  historyFrom?: number;
   keeperIntervalMs: number; // 0 disables the keeper
   keeperEnabled: boolean;
   rpcProxyEnabled: boolean;
@@ -285,6 +286,7 @@ export function loadConfig(env: Env = process.env, role: "api" | "signer" = "api
     bindTokenTtlSec: int(env, "BIND_TOKEN_TTL_SEC", 600, 60),
     intentTtlSec: int(env, "INTENT_TTL_SEC", 900, 60),
     intentPollMs: int(env, "INTENT_POLL_MS", 5000, 500),
+    historyFrom: int(env, "FLICK_HISTORY_FROM", 0),
     keeperIntervalMs: int(env, "KEEPER_INTERVAL_MS", 300_000, 0),
     keeperEnabled: bool(env, "KEEPER_ENABLED", true),
     rpcProxyEnabled: bool(env, "RPC_PROXY_ENABLED", true),

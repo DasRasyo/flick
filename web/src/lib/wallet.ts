@@ -17,7 +17,7 @@ export interface AdenaResponse<T = unknown> {
 
 export interface AdenaLike {
   AddEstablish(name: string, chainIds?: string | string[]): Promise<AdenaResponse>;
-  GetAccount(): Promise<AdenaResponse<{ address: string; coins: string; chainId: string; status?: string }>>;
+  GetAccount(): Promise<AdenaResponse<{ address: string; coins: string; chainId: string; status?: string; publicKey?: { "@type"?: string; value?: string } }>>;
   GetNetwork?(): Promise<AdenaResponse<{ chainId: string; rpcUrl?: string }>>;
   SwitchNetwork?(chainId: string): Promise<AdenaResponse>;
   AddNetwork?(n: { chainId: string; rpcUrl: string; chainName: string }): Promise<AdenaResponse>;
@@ -133,6 +133,7 @@ function ok(res: AdenaResponse | undefined): boolean {
 }
 
 export interface Account {
+  publicKey?: string;
   address: string;
   balance: bigint;
   chainId: string;
@@ -175,7 +176,13 @@ export class Wallet {
         /* older Adena: use the account's chain id */
       }
     }
-    return { address: res.data.address, balance: ugnotFromCoins(res.data.coins), chainId };
+    const account: Account = { address: res.data.address, balance: ugnotFromCoins(res.data.coins), chainId };
+    const key = res.data.publicKey;
+    if (key?.['@type'] === '/tm.PubKeySecp256k1' && typeof key.value === 'string' &&
+        /^[A-Za-z0-9+/]{44}$/.test(key.value) && [2, 3].includes(atob(key.value).charCodeAt(0))) {
+      account.publicKey = key.value;
+    }
+    return account;
   }
 
   /** Asks Adena to switch to the configured chain, adding it first if needed. */

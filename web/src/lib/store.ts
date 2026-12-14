@@ -1,5 +1,5 @@
 // Links the sender created, kept ONLY in this browser's localStorage so they
-// can be found and re-shared later. Nothing here is ever sent anywhere.
+// can be found and re-shared later. Status checks use public IDs. Never send the seed.
 
 export interface LinkRecord {
   /** Envelope id; null while the transaction result is still being resolved. */

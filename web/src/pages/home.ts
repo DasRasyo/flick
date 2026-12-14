@@ -1,6 +1,6 @@
 import { cfg } from '../env';
 import { t } from '../i18n';
-import { explorerTxLink, gnowebRealmUrl } from '../lib/config';
+import { explorerTxLink, gnowebRealmUrl, telegramGroupUrl } from '../lib/config';
 import { getStats } from '../lib/realm';
 import { isMobile } from '../lib/util';
 import type { PageCtx } from '../router';
@@ -52,10 +52,14 @@ function icon(name: keyof typeof ICONS): SVGElement {
 }
 
 function way(name: 'link' | 'chat' | 'plane', title: string, text: string): HTMLElement {
+  const cls = 'btn btn-secondary';
+  const invite = name === 'chat' ? cfg().discordInviteUrl : telegramGroupUrl(cfg());
+  const action = name === 'link' ? navLink('/send', t('home.ctaSend'), cls)
+    : invite ? extLink(invite, t(name === 'chat' ? 'common.addDiscord' : 'common.addTelegram'), cls) : null;
   const example = { link: 'One link · One claim', chat: '/flick @sam 1', plane: '/flick 1' }[name];
   return h('li', { class: `way way-${name}` },
     h('h3', null, h('span', { class: 'way-icon', 'aria-hidden': 'true' }, icon(name)), title),
-    h('p', null, text), h('code', null, example));
+    h('p', null, text), h('code', null, example), action);
 }
 
 function trust(title: string, text: string): HTMLElement {

@@ -78,13 +78,16 @@ export interface TxResult {
 }
 
 /** Looks up a committed tx by its base64 or hexadecimal hash through the configured read route. */
-export async function getTx(cfg: FlickConfig, hashB64: string): Promise<TxResult> {
+export async function getTx(cfg: FlickConfig, hashB64: string, requireReceipt = false): Promise<TxResult> {
   // Some providers display a hex digest. tm2 expects the raw bytes in base64.
   const hash = /^[0-9a-f]{64}$/i.test(hashB64)
     ? btoa(hashB64.match(/../g)!.map(pair => String.fromCharCode(parseInt(pair, 16))).join(''))
     : hashB64;
   const result = await call<TxResult & { hash?: string }>(readUrl(cfg), 'tx', { hash });
-  if ((cfg.rpcProxy || result.hash !== undefined) && result.hash !== hash) {
+  if (requireReceipt && (!Number.isSafeInteger(Number(result.height)) || Number(result.height) < 1)) {
+    throw new RpcError('Missing transaction height', 'format');
+  }
+  if ((requireReceipt || cfg.rpcProxy || result.hash !== undefined) && result.hash !== hash) {
     throw new RpcError('Mismatched transaction hash', 'format');
   }
   return result;

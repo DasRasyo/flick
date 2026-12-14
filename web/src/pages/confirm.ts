@@ -1,6 +1,6 @@
 import { cfg, wallet } from '../env';
 import { t } from '../i18n';
-import { DEPOSIT_ESTIMATE } from '../lib/fees';
+import { costPreview } from '../ui/costs';
 import { currentGasFee, fallbackGasFee, gasWantedFor } from '../lib/gas';
 import { bindingOf, getRealmConfig, intentStatus, type IntentStatus, type RealmConfig } from '../lib/realm';
 import { getIntent, registerIntentSender, ServerError, type Intent } from '../lib/server';
@@ -227,6 +227,11 @@ async function load(ctx: PageCtx, root: HTMLElement, id: string): Promise<void> 
       status.set('error', t('confirm.closed'));
       return;
     }
+    if (!await costs.review(account.address)) {
+      status.set('warn', t('cost.review'));
+      return;
+    }
+    if (ctx.signal.aborted || expired()) return;
     // Register this wallet as the intent's sender before signing (set-once).
     try {
       status.set('busy', t('confirm.st.register'));
@@ -245,7 +250,7 @@ async function load(ctx: PageCtx, root: HTMLElement, id: string): Promise<void> 
     let tx;
     try {
       tx = await wallet().call(account.address, 'SendToHandle', [handle, fee.toString(), '0', id, memo], intent.amount + fee, ctx.signal, (networkFee) => {
-        if (expired()) return false;
+        if (expired() || !costs.current()) return false;
         if (networkFee === shownGas) return true;
         showBreakdown(fee, networkFee);
         return false;
@@ -277,20 +282,17 @@ async function load(ctx: PageCtx, root: HTMLElement, id: string): Promise<void> 
   let shownFee = rcEarly?.minFee ?? null;
   let shownGas = initialGas;
   const row = bdRow;
-  const breakdown = h('dl', { class: 'breakdown' });
+  const costs = costPreview(ctx.signal, () => closed || shownFee === null ? null : {
+    func: 'SendToHandle', args: [handle, String(shownFee), '0', id, memo], send: intent.amount + shownFee,
+  }, () => [
+    row(t('confirm.bd.amount'), gnot(intent.amount)),
+    row(t('confirm.bd.fee'), shownFee !== null ? gnot(shownFee) : '…', 'bd-sub', t('confirm.bd.feeNote')),
+  ]);
+  const breakdown = costs.el;
   const showBreakdown = (fee: bigint | null, gasFee: bigint) => {
     shownFee = fee;
     shownGas = gasFee;
-    mount(breakdown,
-      row(t('confirm.bd.amount'), gnot(intent.amount)),
-      row(t('confirm.bd.fee'), fee !== null ? gnot(fee) : '…', 'bd-sub', t('confirm.bd.feeNote')),
-      // The exact fee attached: tm2 deducts all of it.
-      row(t('confirm.bd.network'), gnot(gasFee), 'bd-sub'),
-      // GNOT that waits for an unbound recipient also pays a small storage deposit (an estimate).
-      bound ? null : row(t('send.bd.storage'), h('span', null, '≈ ', gnot(DEPOSIT_ESTIMATE)), 'bd-sub', t('send.bd.storageNote')),
-      row(t('confirm.bd.total'), fee !== null
-        ? h('span', null, bound ? '' : '≈ ', gnot(intent.amount + fee + gasFee + (bound ? 0n : DEPOSIT_ESTIMATE)))
-        : '—', 'bd-total'));
+    costs.update(0);
   };
   showBreakdown(shownFee, shownGas);
 

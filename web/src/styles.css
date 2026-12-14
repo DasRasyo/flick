@@ -37,39 +37,38 @@
   --shadow-lg: 0 2px 4px rgb(23 21 31 / 6%), 0 18px 50px rgb(255 90 54 / 16%);
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
-  color-scheme: light dark;
+  color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #13111a;
-    --bg-2: #1a1723;
-    --surface: #1e1b28;
-    --ink: #f5f2ec;
-    --ink-2: #d9d4e0;
-    --muted: #a79fb4;
-    --line: #302b3d;
-    --input-border: #7a7290;
-    --accent: #ff6a48;
-    --accent-strong: #ff8466;
-    --accent-ink: #1a0b06;
-    --accent-soft: #3b211b;
-    --btn-primary: #ff6a48;
-    --btn-primary-hover: #ff8466;
-    --btn-primary-ink: #1a0b06;
-    --coin-ink: #6b4000;
-    --success: #5ad59a;
-    --success-soft: #15291f;
-    --warn: #f3c05a;
-    --warn-soft: #2d2412;
-    --error: #ff8a7d;
-    --error-soft: #34181a;
-    --info-soft: #1d2140;
-    --info: #9fb0ff;
-    --focus: #8fb0ff;
-    --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 28px rgb(0 0 0 / 30%);
-    --shadow-lg: 0 2px 4px rgb(0 0 0 / 30%), 0 18px 50px rgb(255 106 72 / 14%);
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #13111a;
+  --bg-2: #1a1723;
+  --surface: #1e1b28;
+  --ink: #f5f2ec;
+  --ink-2: #d9d4e0;
+  --muted: #a79fb4;
+  --line: #302b3d;
+  --input-border: #7a7290;
+  --accent: #ff6a48;
+  --accent-strong: #ff8466;
+  --accent-ink: #1a0b06;
+  --accent-soft: #3b211b;
+  --btn-primary: #ff6a48;
+  --btn-primary-hover: #ff8466;
+  --btn-primary-ink: #1a0b06;
+  --coin-ink: #6b4000;
+  --success: #5ad59a;
+  --success-soft: #15291f;
+  --warn: #f3c05a;
+  --warn-soft: #2d2412;
+  --error: #ff8a7d;
+  --error-soft: #34181a;
+  --info-soft: #1d2140;
+  --info: #9fb0ff;
+  --focus: #8fb0ff;
+  --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 28px rgb(0 0 0 / 30%);
+  --shadow-lg: 0 2px 4px rgb(0 0 0 / 30%), 0 18px 50px rgb(255 106 72 / 14%);
 }
 
 *,
@@ -192,9 +191,7 @@ code,
   position: sticky;
   top: 0;
   z-index: 5;
-  backdrop-filter: saturate(1.4) blur(12px);
-  -webkit-backdrop-filter: saturate(1.4) blur(12px);
-  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  background: var(--bg);
   border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
 }
 
@@ -225,6 +222,21 @@ code,
   font-size: 1.5rem;
   letter-spacing: -0.06em;
   margin-right: auto;
+}
+
+.theme {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  font: inherit;
+  font-size: .86rem;
+  padding: 8px;
+}
+
+@media (max-width: 480px) {
+  .header-inner .site-nav { order: 1; width: 100%; justify-content: space-between; }
+  .theme { min-height: 44px; }
 }
 
 .site-nav {
@@ -788,15 +800,13 @@ textarea.input {
   content: '✓ ' / '';
 }
 
-@media (prefers-color-scheme: dark) {
-  /* The light "raised" look disappears on a dark surface: use the tab style instead. */
-  .seg-input:checked + label {
-    background: var(--line);
-    color: var(--ink);
-    font-weight: 800;
-    outline: 1.5px solid var(--accent);
-    outline-offset: -1.5px;
-  }
+/* The light "raised" look disappears on a dark surface: use the tab style instead. */
+:root[data-theme="dark"] .seg-input:checked + label {
+  background: var(--line);
+  color: var(--ink);
+  font-weight: 800;
+  outline: 1.5px solid var(--accent);
+  outline-offset: -1.5px;
 }
 
 .seg-input:focus-visible + label {
@@ -896,6 +906,9 @@ textarea.input {
 }
 
 /* Text right after the breakdown box should not touch it. */
+.cost-preview + p,
+.cost-preview + .note,
+.breakdown + .help:not(:empty),
 .breakdown + p,
 .breakdown + .note {
   margin-top: 12px;
@@ -1098,20 +1111,18 @@ textarea.input {
   box-shadow: var(--shadow), inset 0 -3px 0 var(--accent);
 }
 
-@media (prefers-color-scheme: dark) {
-  .tab {
-    color: var(--muted);
-  }
+:root[data-theme="dark"] .tab {
+  color: var(--muted);
+}
 
-  .tab[aria-selected='true'] {
-    background: var(--line);
-    color: var(--ink);
-  }
+:root[data-theme="dark"] .tab[aria-selected='true'] {
+  background: var(--line);
+  color: var(--ink);
+}
 
-  .tab[aria-selected='true']:not(:focus-visible) {
-    outline: 1px solid var(--accent);
-    outline-offset: -1px;
-  }
+:root[data-theme="dark"] .tab[aria-selected='true']:not(:focus-visible) {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
 }
 
 .picker-body {
@@ -1389,12 +1400,10 @@ textarea.input {
   border-radius: 6px;
 }
 
-@media (prefers-color-scheme: dark) {
   /* --bg-2 is darker than the card here: lift address and hash chips instead. */
-  .addr,
-  .hash {
-    background: color-mix(in srgb, var(--ink) 8%, var(--surface));
-  }
+:root[data-theme="dark"] .addr,
+:root[data-theme="dark"] .hash {
+  background: color-mix(in srgb, var(--ink) 8%, var(--surface));
 }
 
 .after-list {
@@ -1705,6 +1714,7 @@ body:has(.receipt[open]) { overflow: hidden; }
 .way-plane { --way-color: #21aff5; }
 .way h3 { display: flex; align-items: center; gap: 12px; font-size: 1.3rem; letter-spacing: -.04em; margin-bottom: 14px; }
 .way p { color: var(--ink-2); font-size: .99rem; margin: 0 0 20px; }
+.way .btn { margin-top: 16px; white-space: normal; }
 .way code { font-size: .82rem; margin-top: auto; font-weight: 650; }
 .way-icon { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--surface); }
 .steps {

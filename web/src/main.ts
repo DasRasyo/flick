@@ -18,6 +18,28 @@ const routes: Route[] = [
 ];
 const notFound = () => import('./pages/notfound');
 
+const scheme = window.matchMedia('(prefers-color-scheme: dark)');
+const themeKey = 'flick.theme';
+function readTheme() {
+  try {
+    const value = localStorage.getItem(themeKey);
+    if (value === 'light' || value === 'dark') return value;
+  } catch { /* Storage may be disabled. */ }
+  return 'system';
+}
+const theme = h('select', { class: 'theme', 'aria-label': t('nav.theme') },
+  ...(['system', 'light', 'dark'] as const).map(value => h('option', { value }, t(`nav.${value}`))));
+theme.value = readTheme();
+function applyTheme() {
+  document.documentElement.dataset.theme = theme.value === 'system' ? (scheme.matches ? 'dark' : 'light') : theme.value;
+}
+theme.addEventListener('change', () => {
+  applyTheme();
+  try { localStorage.setItem(themeKey, theme.value); } catch { /* Session only. */ }
+});
+scheme.addEventListener('change', applyTheme);
+applyTheme();
+
 const app = document.getElementById('app')!;
 const header = h('header', { class: 'site-header' });
 const main = h('main', { id: 'main', class: 'site-main', tabindex: '-1' });
@@ -51,6 +73,7 @@ function renderShell(): void {
       { class: 'header-inner' },
       navLink('/', [logoMark(30), h('span', { class: 'brand-name' }, 'Flick')], 'brand'),
       h('nav', { class: 'site-nav', 'aria-label': t('nav.label') }, nav('/send', t('nav.send')), nav('/request', t('nav.request')), nav('/mine', t('nav.mine'))),
+      theme,
     ),
   );
   let netBadge: HTMLElement | null = null;

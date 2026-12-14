@@ -45,6 +45,33 @@ afterEach(async () => {
 });
 
 describe("HTTP API", () => {
+  it("looks up confirmed results locally with chain and realm context", async () => {
+    await setup(undefined, { history: { get: id => id === "2" ? { height: 39, fate: "cancelled" } : null } });
+    const res = await app.inject({ method: "GET", url: "/api/settlement/2" });
+    expect(res.headers["cache-control"]).toBe("no-store");
+    expect(res.json()).toEqual({ id: "2", chainId: "dev", realm: REALM, settlement: { height: 39, fate: "cancelled" } });
+    expect((await app.inject({ method: "GET", url: "/api/settlement/3" })).json().settlement).toBeNull();
+    expect((await app.inject({ method: "GET", url: "/api/settlement/bad" })).statusCode).toBe(400);
+    expect(forwarded).toHaveLength(0);
+  });
+
+  it("quotes an unsigned cancellation and refuses unsupported calls", async () => {
+    const rpc = new RpcClient("http://fixture", async (_url, init) => {
+      const { method, params } = JSON.parse(init.body);
+      const result = method === "status" ? { node_info: { network: "dev" } } :
+        { response: { ResponseBase: { Data: Buffer.from('{"gas":"1000","price":"1ugnot"}').toString("base64") },
+          Value: params.path === ".app/simulate" ? "CkMaQQoWL3RtLlN0b3JhZ2VVbmxvY2tFdmVudBInCPUoEgsyNjE5MDB1Z25vdBoVZ25vLmxhbmQvci90ZXN0L2ZsaWNrGMihtgk=" : "" } };
+      return { ok: true, status: 200, json: async () => ({ result }) };
+    });
+    await setup(undefined, { rpc });
+    const payload = { caller: ADDR_ALICE, func: "Cancel", args: ["2"], send: "0" };
+    const res = await app.inject({ method: "POST", url: "/api/estimate", payload });
+    expect(res.headers["cache-control"]).toBe("no-store");
+    expect(res.json()).toMatchObject({ realm: REALM, chainId: "dev", fee: "10870", refund: "261900", deposit: "0" });
+    const bad = await app.inject({ method: "POST", url: "/api/estimate", payload: { ...payload, func: "Bind" } });
+    expect(bad.statusCode).toBe(400);
+  });
+
   it("GET /api/health answers 503 quickly when the chain hangs", async () => {
     await setup();
     env.chain.config = () => new Promise(() => {}); // never answers

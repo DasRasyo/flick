@@ -1,4 +1,5 @@
-import { confirmedEvent } from '../lib/txresult';
+import { checkCancellation, settlement, type Fate } from '../lib/settlement';
+import { costPreview } from '../ui/costs';
 import { cfg, onWalletChange, wallet, walletState } from '../env';
 import { t } from '../i18n';
 import { gnowebRealmUrl } from '../lib/config';
@@ -9,6 +10,7 @@ import { toUgnot } from '../lib/ugnot';
 import { nowSeconds } from '../lib/util';
 import type { PageCtx } from '../router';
 import {
+  bdRow,
   errorExtra,
   addDescribedBy,
   addressPicker,
@@ -48,6 +50,24 @@ export default function mine(ctx: PageCtx) {
   // (The wrapper is display: contents and cannot take focus: use its polite region, which shows the success.)
   const statusFocus = status.el.querySelector<HTMLElement>('[role=status]')!;
   statusFocus.tabIndex = -1;
+  const settled = new Map<number, Fate>();
+  const signing = new Set<number>();
+  const pending = new Map<number, { hash: string; deliverTx?: unknown }>();
+  const checking = new Set<number>();
+  const pendingKey = (id: number) => JSON.stringify(['flick.cancel', cfg().chainId, cfg().realmPath, id]);
+  const submitted = (id: number) => {
+    if (!pending.has(id)) {
+      try {
+        const hash = sessionStorage.getItem(pendingKey(id));
+        if (hash !== null) pending.set(id, { hash });
+      } catch { /* Use the in-memory guard. */ }
+    }
+    return pending.get(id);
+  };
+  const clearPending = (id: number) => {
+    pending.delete(id);
+    try { sessionStorage.removeItem(pendingKey(id)); } catch { /* Storage disabled. */ }
+  };
   const listedKeys = new Set<string>();
   /** Saved links shown (in pages of LOCAL_PAGE); "Show N more" adds the next page. */
   let localShown = LOCAL_PAGE;
@@ -109,6 +129,7 @@ export default function mine(ctx: PageCtx) {
   const renderChain = (list: Envelope[]) => {
     if (ctx.signal.aborted) return;
     rowTimers?.abort();
+    list = list.filter(env => !settled.has(env.id));
     visible = list;
     listedKeys.clear();
     if (list.length === 0) {
@@ -127,6 +148,39 @@ export default function mine(ctx: PageCtx) {
     })));
   };
 
+  const verify = async (env: Envelope) => {
+    const tx = submitted(env.id);
+    if (!tx || checking.has(env.id)) return;
+    checking.add(env.id);
+    status.set('busy', t('mine.checking'));
+    const refresh = async () => {
+      reads.delete(env.id);
+      if (viewing === env.sender) await loadChain(viewing);
+    };
+    const outcome = await checkCancellation(cfg(), tx, env.id, env.sender, ctx.signal, refresh);
+    checking.delete(env.id);
+    if (ctx.signal.aborted) return;
+    const fate = outcome === 'confirmed' ? 'cancelled' :
+      settled.get(env.id) ?? await settlement(cfg(), env.id, ctx.signal).catch(() => null);
+    if (ctx.signal.aborted) return;
+    if (outcome !== 'unknown' || fate) clearPending(env.id);
+    if (fate) settled.set(env.id, fate);
+    await refresh();
+    if (ctx.signal.aborted || viewing !== env.sender) return;
+    if (outcome === 'confirmed') {
+      status.set('success', t('mine.cancelled', { amount: fmt(env.amount), fee: fmt(env.fee) }));
+    } else if (fate) {
+      status.set('info', t('mine.outcome', { id: String(env.id), fate: t(`mine.st.${fate}`) }));
+    } else if (outcome === 'failed') {
+      status.set('error', t('mine.failed'));
+    } else {
+      const retry = button(t('mine.check'), () => void verify(env), 'btn btn-secondary btn-small');
+      status.set('warn', t(tx.hash ? 'common.unconfirmed' : 'common.replyLost'),
+        h('div', null, tx.hash ? txLine(tx.hash) : null, retry));
+    }
+    if (focusLost()) statusFocus.focus();
+  };
+
   const envItem = (env: Envelope, rec: LinkRecord | null, signal: AbortSignal): HTMLElement => {
     const expired = env.expired || env.expires <= nowSeconds();
     const own = pickMode === 'adena' && walletState.account?.address === env.sender;
@@ -134,23 +188,40 @@ export default function mine(ctx: PageCtx) {
     const actions = h('div', { class: 'env-actions' });
     // After expiry a link still works until the refund is actually recorded.
     if (rec) actions.append(...linkActions(rec));
-    if (own) {
+    let preview: HTMLElement | null = null;
+    if (own && (signing.has(env.id) || submitted(env.id))) {
+      if (!signing.has(env.id) && !checking.has(env.id)) {
+        actions.append(button(t('mine.check'), () => void verify(env), 'btn btn-secondary btn-small'));
+      }
+    } else if (own) {
+      const gross = env.amount + env.fee;
+      const costs = costPreview(signal, () => confirm.hidden ? null : { func: 'Cancel', args: [String(env.id)], send: 0n },
+        () => [bdRow(t('confirm.bd.amount'), gnot(env.amount)), bdRow(t('send.bd.fee'), gnot(env.fee)),
+          bdRow(t('mine.refund'), gnot(gross), 'bd-total', t('mine.refundNote'))]);
+      preview = costs.el;
+      costs.el.hidden = true;
       // Two steps: "Cancel", then a confirm button that says what happens, plus a way back.
       const cancel = button(t('mine.cancel'), () => {
         cancel.hidden = true;
         confirm.hidden = false;
         keep.hidden = false;
+        costs.el.hidden = false;
+        costs.update(0);
         confirm.focus();
       }, 'btn btn-secondary btn-small');
       const keep = button(t('mine.keep'), () => {
         confirm.hidden = true;
         keep.hidden = true;
+        costs.el.hidden = true;
+        costs.update();
         cancel.hidden = false;
         itemStatus.clear();
         cancel.focus();
       }, 'btn btn-secondary btn-small', { hidden: true });
-      const confirm = button(t('mine.cancelConfirm', { amount: fmt(env.amount) }), () => {
+      const confirm = button(t('mine.cancelConfirm', { amount: fmt(gross) }), () => {
         void busy(confirm, async () => {
+          if (signing.has(env.id) || submitted(env.id)) return;
+          signing.add(env.id);
           keep.disabled = true;
           itemStatus.set('busy', t('send.st.approve'));
           try {
@@ -159,23 +230,24 @@ export default function mine(ctx: PageCtx) {
               itemStatus.set('error', t('mine.notSender'));
               return;
             }
-            const tx = await wallet().call(a.address, 'Cancel', [String(env.id)], 0n, ctx.signal,
-              () => confirm.isConnected && !confirm.hidden && viewing === env.sender && pickMode === 'adena');
-            itemStatus.clear();
-            // Stays at the top of the list until the page is left (the row itself disappears on reload).
-            if (await confirmedEvent(cfg(), tx, 'Cancelled', { id: String(env.id), sender: env.sender })) {
-              status.set('success', t('mine.cancelled', { amount: fmt(env.amount), fee: fmt(env.fee) }));
-            } else {
-              status.set('warn', t(tx.hash ? 'common.unconfirmed' : 'common.replyLost'), tx.hash ? txLine(tx.hash) : null);
+            if (!await costs.review(a.address)) {
+              itemStatus.set('warn', t('cost.review'));
+              return;
             }
-            reads.delete(env.id);
-            await loadChain(viewing);
-            // The row and its focused button are gone: keep focus on the result, not <body>.
-            if (!ctx.signal.aborted && (focusLost() || !confirm.isConnected)) statusFocus.focus();
+            const tx = await wallet().call(a.address, 'Cancel', [String(env.id)], 0n, ctx.signal,
+              () => costs.current() && confirm.isConnected && !confirm.hidden && viewing === env.sender && pickMode === 'adena');
+            pending.set(env.id, tx);
+            try { sessionStorage.setItem(pendingKey(env.id), tx.hash); } catch { /* In memory only. */ }
+            confirm.hidden = keep.hidden = costs.el.hidden = true;
+            itemStatus.clear();
+            signing.delete(env.id);
+            await verify(env);
           } catch (e) {
             itemStatus.set('error', errorText(e), errorExtra(e));
           } finally {
+            signing.delete(env.id);
             keep.disabled = false;
+            if (signal.aborted && !ctx.signal.aborted && !submitted(env.id) && visible) renderChain(visible);
           }
         });
       }, 'btn btn-danger btn-small', { hidden: true });
@@ -197,6 +269,7 @@ export default function mine(ctx: PageCtx) {
         extLink(gnowebRealmUrl(cfg(), `e/${env.id}`), t('mine.onChain'), 'inline-link')),
       // "Cancel it yourself" only makes sense for the sender's own connected wallet (not read-only paste).
       expired ? h('p', { class: 'help' }, own ? t('mine.expiredHelp') : t('mine.expiredHelpReadOnly')) : null,
+      preview,
       actions,
       itemStatus.el,
     );
@@ -274,29 +347,45 @@ export default function mine(ctx: PageCtx) {
       actions);
     const id = rec.id;
     if (id !== null) {
-      const check = () => void readEnvelope(id).then((e) => {
+      const check = () => void (settled.has(id) ? Promise.resolve(null) : readEnvelope(id)).then(async (e) => {
         // Gone on chain and past its expiry: nothing left to do with it, forget it quietly.
         if (!row.isConnected || ctx.signal.aborted) return;
-        if (autoForgettable(rec, e === null, Date.now()) && forgetRecord(rec.pubKeyHex)) {
-          row.remove();
-          removed();
+        if (e === null) {
+          const fate = settled.get(id) ?? await settlement(cfg(), id, ctx.signal).catch(() => null);
+          if (!row.isConnected || ctx.signal.aborted) return;
+          if (fate) {
+            settled.set(id, fate);
+            clearPending(id);
+            st.textContent = t(`mine.st.${fate}`);
+          } else {
+            st.textContent = t('mine.st.closed');
+            const retry = button(t('mine.check'), () => {
+              retry.remove();
+              reads.delete(id);
+              check();
+            }, 'btn-link');
+            actions.prepend(retry);
+          }
+          // Remove expired secrets from storage but leave the receipt visible this visit.
+          if (autoForgettable(rec, true, Date.now()) && forgetRecord(rec.pubKeyHex)) {
+            forget.replaceWith(button(t('mine.forget'), () => { row.remove(); removed(); }, 'btn-link'));
+          }
           return;
         }
-        const matched = e && e.kind === 'link' && e.id === id && e.key === rec.pubKeyHex && e.sender === rec.sender;
-        const expired = matched && (e.expired || e.expires <= nowSeconds());
-        st.textContent = expired ? t('mine.st.expired') : matched ? t('mine.st.open') : t('mine.st.closed');
-        st.className = `pill ${matched ? 'pill-link' : 'pill-muted'}`;
-        if (matched) {
-          const controls = linkActions(rec);
-          for (const control of controls) if (control.matches('button')) addDescribedBy(control, mainId);
-          actions.prepend(...controls);
-        }
+        if (e.kind !== 'link' || e.id !== id || e.key !== rec.pubKeyHex || e.sender !== rec.sender) throw Error();
+        const expired = e.expired || e.expires <= nowSeconds();
+        st.textContent = expired ? t('mine.st.expired') : t('mine.st.open');
+        st.className = 'pill pill-link';
+        const controls = linkActions(rec);
+        for (const control of controls) if (control.matches('button')) addDescribedBy(control, mainId);
+        actions.prepend(...controls);
       }).catch(() => {
         if (!row.isConnected || ctx.signal.aborted) return;
         st.textContent = t('mine.st.unconfirmed');
         const retry = button(t('common.retry'), () => {
           retry.remove();
           st.textContent = '…';
+          reads.delete(id);
           check();
         }, 'btn-link');
         addDescribedBy(retry, mainId);

@@ -2,7 +2,7 @@
 // mode: in groups the bot only receives commands addressed to it.
 
 import { Bot, GrammyError, InlineKeyboard, type Context } from "grammy";
-import type { User } from "grammy/types";
+import type { User, Message } from "grammy/types";
 import { AMOUNT_PREFIX, MAX_OPEN_INTENTS_PER_SENDER, type Announcer, type BotCore, type PlatformUser } from "../bot/core.js";
 import type { Intent } from "../bot/store.js";
 import type { Logger } from "../log.js";
@@ -53,6 +53,18 @@ export function sendOptions(r: TgReply, replyTo?: number) {
 function userOf(u: User): PlatformUser {
   const name = [u.first_name, u.last_name].filter(Boolean).join(" ") || u.username || "someone";
   return { id: String(u.id), name, username: u.username ?? null, isBot: u.is_bot };
+}
+
+/** Only an in-chat reply with an identifiable author can select a recipient. */
+export function replyTarget(message: Pick<Message, "reply_to_message" | "external_reply">) {
+  const rm = message.reply_to_message;
+  if (message.external_reply) return { reason: "external", target: null };
+  if (!rm) return { reason: "missing_reply", target: null };
+  if (rm.forum_topic_created) return { reason: "topic_header", target: null };
+  if (!rm.from) return { reason: "missing_author", target: null };
+  return { reason: null, target: {
+    ...userOf(rm.from), senderChat: Boolean(rm.sender_chat), automaticForward: Boolean(rm.is_automatic_forward),
+  } };
 }
 
 export async function startTelegram(core: BotCore, token: string, log: Logger, initTimeoutMs = 45_000): Promise<{ announcer: Announcer; stop(): Promise<void> }> {
@@ -128,8 +140,8 @@ export async function startTelegram(core: BotCore, token: string, log: Logger, i
 
   bot.command("flick", async (ctx) => {
     if (!ctx.from || !ctx.chat || !ctx.msg) return;
-    const rm = ctx.msg.reply_to_message;
-    const target = rm?.from;
+    const { target, reason } = replyTarget(ctx.msg);
+    if (reason && !isPrivate(ctx)) log.warn("telegram reply unavailable", { reason });
     const r = await handleGroupFlick(
       core,
       {
@@ -139,11 +151,7 @@ export async function startTelegram(core: BotCore, token: string, log: Logger, i
         from: userOf(ctx.from),
         fromSenderChat: Boolean(ctx.msg.sender_chat),
         text: ctx.msg.text ?? "",
-        // Replies inside forum topics point at the topic header: ignore those.
-        replyTo:
-          target && rm && !rm.forum_topic_created
-            ? { ...userOf(target), senderChat: Boolean(rm.sender_chat), automaticForward: Boolean(rm.is_automatic_forward) }
-            : null,
+        replyTo: target,
       },
       deps,
     );

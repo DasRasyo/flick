@@ -43,7 +43,7 @@ export interface CreateIntentInput {
 
 export const AMOUNT_PREFIX = "amount_";
 export interface AmountOption { label: string; data: string }
-type CommandError = { ok: false; error: string; choices?: AmountOption[] };
+type CommandError = { ok: false; error: string; duplicate?: boolean; choices?: AmountOption[] };
 export type CreateIntentResult = { ok: true; intent: Intent; confirmUrl: string } | CommandError;
 
 export interface Announcer {
@@ -418,6 +418,11 @@ export class BotCore {
     const amt = parseAmount(input.amountText, cfg);
     if (!amt.ok) return this.amountFailure(amt, input.amountText, cfg, input.platform, input.sender.id,
       (amountText) => this.createIntent({ ...input, amountText }));
+    // Replayed Telegram updates must not generate a second wallet confirmation.
+    // This check and the insert below run synchronously after the last await.
+    if (input.platform === "telegram" && input.channelId && input.replyTo && this.store.hasTelegramMessage(input.channelId, input.replyTo)) {
+      return { ...fail("tg.duplicate"), duplicate: true };
+    }
     // Only valid requests count against the limit, so typos don't lock anyone out.
     if (!this.createLimit.take(`${input.platform}:${input.sender.id}`)) return fail("err.tooMany");
     const open = this.store.countPendingBySender(input.platform, input.sender.id, this.nowSec() - this.opts.intentTtlSec);

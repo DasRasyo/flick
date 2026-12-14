@@ -71,8 +71,14 @@ const wallet = (delayMs = 0) => `
       return { code: 0, status: 'success', type: 'TRANSACTION_SUCCESS', data: { hash: 'SGFzaDI=', height: '11' } }; },
   };`;
 
+// Wait for the current simulation to finish before submitting.
+async function ready(page) {
+  await page.waitForSelector('.bd-total:has-text("GNOT")', { timeout: 5000 });
+}
+
 // Hold the provider's last account read, after the form's own checks.
 async function delayAccount(page, click) {
+  if (!click.includes('Change receiving')) await ready(page);
   await page.evaluate(() => {
     const wallet = window.__FLICK_TEST_WALLET__;
     const read = wallet.GetAccount;
@@ -93,9 +99,137 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
   const newContext = b.newContext.bind(b);
   b.newContext = async (o = {}) => {
     const ctx = await newContext({ locale: 'en-US', ...o });
+    await ctx.route(`${SERVER}/api/settlement/*`, r => r.fulfill({
+      headers: { 'access-control-allow-origin': '*' },
+      json: { chainId: SITE_CFG.chainId, realm: REALM, id: r.request().url().split('/').pop(), settlement: null },
+    }));
+    await ctx.route(`${SERVER}/api/estimate`, async r => {
+      const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type' };
+      if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers });
+      const { func, args } = r.request().postDataJSON();
+      return r.fulfill({ headers, json: { chainId: SITE_CFG.chainId, realm: REALM,
+        fee: func === 'SendToHandle' ? '13721' : func === 'Cancel' ? '10870' : '11058',
+        deposit: func === 'Cancel' ? '0' : func === 'SendToHandle' ? '737500' : '482200',
+        refund: func === 'Cancel' ? '261900' : '0' } });
+    });
     ctx.on('page', page => page.on('pageerror', e => { failures++; console.error('[pageerror]', e.message); }));
     return ctx;
   };
+
+  // The three home actions follow the configured deployment. The header stays opaque after scrolling.
+  {
+    const ctx = await b.newContext({ colorScheme: 'dark' });
+    const p = await ctx.newPage();
+    await p.route('**/config.json', r => r.fulfill({ json: { ...SITE_CFG,
+      discordInviteUrl: 'https://discord.com/invite/flick', telegramBotUrl: 'https://t.me/FlickTestBot' } }));
+    await p.route(`${RPC}/**`, rpcHandler([], []));
+    await p.goto(BASE);
+    await p.waitForSelector('.way-link a', { timeout: 5000 });
+    ok(await p.getAttribute('.way-link a', 'href') === '/send' &&
+      await p.getAttribute('.way-chat a', 'href') === 'https://discord.com/invite/flick' &&
+      await p.getAttribute('.way-plane a', 'href') === 'https://t.me/FlickTestBot?startgroup=flick', 'home card actions');
+    ok(await p.evaluate(() => document.documentElement.dataset.theme === 'dark'), 'system theme on first visit');
+    await p.selectOption('.theme', 'light');
+    await p.reload();
+    await p.waitForSelector('.theme');
+    ok(await p.inputValue('.theme') === 'light', 'theme choice survives reload');
+    for (const width of [320, 1280]) {
+      await p.setViewportSize({ width, height: 600 });
+      for (const mode of ['dark', 'light']) {
+        await p.selectOption('.theme', mode);
+        await p.evaluate(() => window.scrollTo({ top: 350, behavior: 'instant' }));
+        ok(await p.evaluate(mode => {
+          const el = document.querySelector('.site-header');
+          return document.documentElement.dataset.theme === mode && window.scrollY > 0 &&
+            el.getBoundingClientRect().top === 0 && /^rgb\(/.test(getComputedStyle(el).backgroundColor) &&
+            document.documentElement.scrollWidth <= innerWidth;
+        }, mode), `opaque sticky header, no overflow at ${width}px in ${mode}`);
+      }
+    }
+    await p.selectOption('.theme', 'system');
+    await p.emulateMedia({ colorScheme: 'light' });
+    await p.waitForSelector('html[data-theme="light"]', { timeout: 3000 });
+    await ctx.close();
+  }
+
+  // Live costs rise between review and submission. Never send a secret or open Adena early.
+  {
+    const ctx = await b.newContext();
+    await ctx.addInitScript(wallet());
+    const p = await ctx.newPage();
+    await p.route(`${RPC}/**`, rpcHandler([[/^Config/, goq(CONFIG)]], []));
+    const inputs = [];
+    let deposit = '30000';
+    await p.route(`${SERVER}/api/estimate`, r => {
+      const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type' };
+      if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers });
+      inputs.push(r.request().postDataJSON());
+      return r.fulfill({ headers, status: deposit ? 200 : 503,
+        json: { chainId: SITE_CFG.chainId, realm: REALM, fee: '11058', deposit, refund: '0' } });
+    });
+    await p.goto(`${BASE}/send`);
+    await p.waitForSelector('text=Connected');
+    await p.fill('.input-amount', '5');
+    await p.fill('textarea', 'Happy Birthday!! 🎂');
+    await ready(p);
+    deposit = '482200';
+    await p.click('button:has-text("Create link")');
+    await p.waitForSelector('.bd-total:has-text("5.523258")', { timeout: 4000 });
+    ok(await p.evaluate(() => !window.__calls.length), 'a higher deposit requires a new decision');
+    deposit = '';
+    await p.click('button:has-text("Create link")');
+    await p.waitForSelector('text=Live costs unavailable', { timeout: 4000 });
+    ok(!await p.isVisible('.bd-total:has-text("GNOT")') && await p.evaluate(() => !window.__calls.length),
+      'failed simulation clears total without opening wallet');
+    deposit = '482200';
+    await p.click('.cost-preview button');
+    await ready(p);
+    await p.click('button:has-text("Create link")');
+    await p.waitForSelector('text=Your Flick is ready', { timeout: 5000 });
+    const msg = await p.evaluate(() => window.__calls[0].messages[0].value);
+    const seed = (await p.inputValue('.link-input')).split('.').pop();
+    ok(msg.args[3] === 'Happy Birthday!! 🎂' && inputs.at(-1).args.join() === msg.args.join()
+      && !JSON.stringify(inputs).includes(seed), 'same public key and UTF-8 note in simulation and wallet, no seed');
+    await ctx.close();
+  }
+  // A delayed cancel receipt should need a single signature, even with a stale list.
+  {
+    const ctx = await b.newContext();
+    await ctx.addInitScript(wallet());
+    const p = await ctx.newPage();
+    const row = { id: 2, kind: 'link', sender: SENDER, amount: 10000000, fee: 30000,
+      created: now - 30, expires: now + 3600, expired: false, key: PUB, memo: '' };
+    const rpc = rpcHandler([[/^EnvelopesBy/, goq(JSON.stringify([row]))]], []);
+    let received = false;
+    let reads = 0;
+    await p.route(`${RPC}/**`, r => {
+      if (r.request().method() !== 'POST' || r.request().postDataJSON().method !== 'tx') return rpc(r);
+      reads++;
+      if (!received) return rpc(r);
+      const event = { type: 'Cancelled', pkg_path: REALM, attrs: [{ key: 'sender', value: SENDER }, { key: 'id', value: '2' }] };
+      return r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { result: {
+        height: '10', hash: r.request().postDataJSON().params.hash, tx_result: { ResponseBase: { Error: null, Events: [event] } } } } });
+    });
+    await p.goto(`${BASE}/mine`);
+    await p.click('button:has-text("Connect Adena")');
+    await p.click('button:text-is("Cancel")');
+    await p.waitForSelector('.cost-preview:has-text("0.2619")');
+    await p.evaluate(() => {
+      window.__FLICK_TEST_WALLET__.DoContract = async tx => {
+        window.__calls.push(tx);
+        return { code: 0, status: 'success', data: { hash: 'SGFzaDI=' } };
+      };
+    });
+    await p.click('button:has-text("Yes, cancel and refund 10.03 GNOT")');
+    await p.waitForSelector('.status-warn button:text-is("Check status")', { timeout: 10000 });
+    ok(reads === 4 && !await p.isVisible('button:text-is("Cancel")'), 'uncertain cancellation offers read-only retry');
+    received = true;
+    await p.click('.status-warn button:text-is("Check status")');
+    await p.waitForSelector('.status-success:has-text("Cancelled")', { timeout: 5000 });
+    ok(await p.evaluate(() => window.__calls.length === 1) && !await p.locator('.env-list .env').count(),
+      'late matching receipt wins over stale list with one wallet call');
+    await ctx.close();
+  }
 
   // ---- receipt recovery
   // A payment can commit even if the wallet never returns its response.
@@ -138,6 +272,7 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
       };
     }, mode);
     const submit = p.locator('.page-pay button.btn-primary:has-text("Pay")');
+    await ready(p);
     await submit.click();
     if (mode === 'rejected' || mode === 'account') {
       await p.waitForSelector('.page-pay .status-error', { timeout: 4000 });
@@ -271,10 +406,12 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
     await p.waitForSelector('text=Connected');
     await p.fill('.input-amount', '2');
     await p.waitForSelector('.bd-total:has-text("GNOT")');
+    await ready(p);
     await p.click('button:has-text("Create link")');
     await p.waitForSelector('text=The details changed.', { timeout: 5000 });
-    ok(await p.evaluate(() => !window.__calls.length) && (await p.textContent('.breakdown')).includes('0.075'),
+    ok(await p.evaluate(() => !window.__calls.length) && (await p.textContent('.breakdown')).includes('0.05625'),
       '/send: a late price change updates the quote before signing');
+    await ready(p);
     await p.click('button:has-text("Create link")');
     await p.waitForSelector('text=Your Flick is ready', { timeout: 5000 });
     ok(await p.evaluate(() => window.__calls.length === 1 && window.__calls[0].gasFee === 75000 &&
@@ -302,6 +439,7 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
         return { code: 0, status: 'success', data: { hash: 'SGFzaA==', deliverTx: { events: [null] } } };
       };
     }, lost);
+    await ready(p);
     await p.click('button:has-text("Create link")');
     await p.waitForSelector('button:text-is("Check link status")', { timeout: 25000 });
     ok(!await p.isVisible('button:has-text("Create link")') &&
@@ -399,8 +537,8 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
     await p.check('.confirm-addr input[type=checkbox]');
     await p.click('button:has-text("Claim 2.5 GNOT")');
     await p.waitForSelector('h1:text-is("2.5 GNOT is yours!")', { timeout: 8000 });
-    ok(await p.isVisible('.lead:text-is("Sent to your address. It’s free: you paid nothing.")'), 'claim success: amount in the title, "you paid nothing" lead');
-    ok(await p.isVisible('text=Open your wallet to see it'), 'claim success next step shown');
+    ok(await p.isVisible('.lead:text-is("The full amount reached your wallet. You paid no gas fees.")'), 'claim success: amount in the title, full amount and gas lead');
+    ok(await p.isVisible('text=Open Adena and select Flick local dev'), 'claim success next step shown');
     ok((await p.evaluate(() => window.scrollY)) === 0, 'claim success: page scrolled to the top (title not under the sticky header)');
     ok((await p.getAttribute('a:has-text("Send a Flick to someone")', 'href')) === '/send' && (await p.locator('.result .btn-primary').count()) === 1, 'claim success: one "Send a Flick to someone" button → /send');
     ok((await p.evaluate(() => sessionStorage.getItem('flick.claim.7'))) === null, 'secret removed from sessionStorage after the claim');
@@ -438,11 +576,12 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
     await p.fill('textarea', 'hi​');
     ok(await p.isVisible('text=invisible or text-direction'), 'invisible memo char rejected');
     await p.fill('textarea', 'Lunch money');
-    ok((await p.textContent('.bd-total')).includes('1.585'), 'breakdown total = amount + relay fee (0.03) + network fee + storage: ' + (await p.textContent('.bd-total')));
+    await ready(p);
+    ok((await p.textContent('.bd-total')).includes('2.023258'), 'breakdown total = amount + relay fee (0.03) + network fee + storage: ' + (await p.textContent('.bd-total')));
     const netRow = await p.textContent('.bd-row:has(dt:text-is("Network fee")) dd');
-    ok(/^0\.025\s*GNOT$/.test(netRow.trim()) && !netRow.includes('≈'), 'exact network fee for CreateLink (25M gas at the chain price), no ≈: ' + netRow);
+    ok(/^0\.011058\s*GNOT$/.test(netRow.trim()) && !netRow.includes('≈'), 'simulated network fee for CreateLink: ' + netRow);
     ok(await p.isVisible('text=Storage (est.)'), 'storage row');
-    ok(await p.isVisible('text=Pays for keeping the Flick on chain: usually about 0.03 GNOT'), 'storage note');
+    ok(await p.isVisible('text=Estimated using a live simulation'), 'storage note');
     ok(await p.isVisible('text=Flick charges no platform fee. The relay fee pays for the claim'), 'relay fee note');
     ok((await p.textContent('.wallet-balance')).replace(/\s+/g, ' ').trim() === 'Balance 100 GNOT', 'balance shown: ' + (await p.textContent('.wallet-balance')));
     ok((await p.textContent('.bd-row dd')).includes('\u00a0GNOT'), 'non-breaking space between amount and GNOT');
@@ -467,6 +606,7 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
     ok(await p.inputValue('.input-amount') === '2.1250' && (await p.evaluate(() => window.__calls)).length === 0, 'exact three-decimal choice requires separate wallet confirmation');
     await p.fill('.input-amount', '1.5');
     await p.click('label:has-text("30 days")');
+    await ready(p);
     await p.click('button:has-text("Create link")');
     await p.waitForSelector('text=Your Flick is ready', { timeout: 8000 });
     const link = await p.inputValue('.link-input');
@@ -499,13 +639,15 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
     ok(await p.isVisible('text=or cancel it yourself now'), 'own expired Flick: cancel-it-yourself help');
     ok(await p.isVisible('.local-list >> text=Every link saved in this browser is still waiting and is listed above.'), 'local list does not repeat Flicks already listed on chain');
     await p.click('.env-list .env:nth-child(2) button:text-is("Cancel")');
-    ok(await p.isVisible('.env-list .env:nth-child(2) button:has-text("Yes, cancel and refund 5 GNOT")') && await p.isVisible('.env-list .env:nth-child(2) button:text-is("Keep it")'), 'cancel step 2: says what happens, with a way back');
+    ok(await p.isVisible('.env-list .env:nth-child(2) button:has-text("Yes, cancel and refund 5.03 GNOT")') && await p.isVisible('.env-list .env:nth-child(2) button:text-is("Keep it")'), 'cancel step 2: says what happens, with a way back');
     await p.click('.env-list .env:nth-child(2) button:text-is("Keep it")');
     ok(await p.isVisible('.env-list .env:nth-child(2) button:text-is("Cancel")') && !(await p.isVisible('.env-list .env:nth-child(2) button:has-text("Yes, cancel")')), '"Keep it" goes back');
     await p.click('.env-list .env:nth-child(2) button:text-is("Cancel")');
-    await p.click('.env-list .env:nth-child(2) button:has-text("Yes, cancel and refund 5 GNOT")');
+    await p.waitForSelector('.env-list .cost-preview:has-text("0.2619")');
+    await p.click('.env-list .env:nth-child(2) button:has-text("Yes, cancel and refund 5.03 GNOT")');
     await p.waitForSelector('text=Cancelled: 5 GNOT and the 0.03 GNOT relay fee are back in your wallet.', { timeout: 8000 });
     await p.waitForTimeout(1500);
+    ok(await p.locator('.env-list .env').count() === 1, 'confirmed cancellation overrides stale list');
     ok(await p.isVisible('text=Cancelled: 5 GNOT and the 0.03 GNOT relay fee are back in your wallet.'), 'cancel success stays visible after the list reloads');
     ok(await p.evaluate(() => document.activeElement !== document.body && /Cancelled: 5\sGNOT/.test(document.activeElement.textContent)), 'a11y: after a cancel, focus is on the success message (not lost to <body>)');
     const c2 = await p.evaluate(() => window.__calls);
@@ -526,7 +668,11 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
       return !el.isConnected && updates === 0;
     });
     ok(stopped, '/mine: replacing the list stops the previous rows’ timers');
-    // read-only (pasted address): no "cancel it yourself" help
+    // A different expired envelope is still open in the pasted-address view.
+    await p.route(`${RPC}/**`, rpcHandler([[/^EnvelopesBy/, goq(JSON.stringify([{
+      id: 11, kind: 'handle', sender: SENDER, amount: 1000000, fee: 30000, created: now - 86400,
+      expires: now - 100, expired: true, key: 'discord:222', memo: '',
+    }]))]], []));
     await p.click('text=Paste an address');
     await p.fill('input[placeholder="g1…"]', SENDER);
     await p.waitForSelector('text=This Flick can still be claimed until it is refunded or cancelled.', { timeout: 8000 });
@@ -598,12 +744,13 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
     await p.waitForSelector('text=Send 5 GNOT to @sam on Discord');
     ok(await p.isVisible('text=set 3 days ago'), 'binding age shown');
     ok(await p.isVisible('.status-warn >> text=Heads-up: @sam set this address recently.'), 'probation: separate amber note');
-    ok((await p.textContent('.bd-total')).includes('5.07') && !(await p.textContent('.bd-total')).includes('≈'), 'confirm total (bound: exact): ' + (await p.textContent('.bd-total')));
-    ok(!(await p.isVisible('text=Storage (est.)')), 'bound: no storage row');
+    await ready(p);
+    ok((await p.textContent('.bd-total')).includes('5.781221') && (await p.textContent('.bd-total')).includes('≈'), 'confirm total (bound: simulated): ' + (await p.textContent('.bd-total')));
+    ok(await p.isVisible('text=Storage (est.)'), 'bound: storage row');
     ok(/Expires\s*(59|60) minutes left \(\d\d:\d\d\)/.test(await p.textContent('.envelope-meta')), 'confirm validity as a countdown: ' + (await p.textContent('.envelope-meta')));
     { const gap = await p.evaluate(() => { const b = document.querySelector('.breakdown'); const n = b.nextElementSibling; return n.getBoundingClientRect().top - b.getBoundingClientRect().bottom; });
       ok(gap >= 9, 'space between the breakdown and the next paragraph: ' + gap + 'px'); }
-    ok((await p.textContent('.breakdown')).includes('0.04'), 'SendToHandle network fee (40M gas)');
+    ok((await p.textContent('.breakdown')).includes('0.013721'), 'SendToHandle simulated fee');
     ok(await p.isVisible('text=Refunded if delivered directly. No platform fee.'), 'confirm relay fee note');
     await p.evaluate(() => { const orig = window.__FLICK_TEST_WALLET__.DoContract; window.__FLICK_TEST_WALLET__.DoContract = async (tx) => { window.__sentFlag = true; return orig(tx); }; });
     lookupDown = true;
@@ -614,7 +761,8 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
     settings.minFee = 50000;
     await p.click('button:has-text("Send 5 GNOT to @sam")');
     await p.waitForSelector('text=The fees changed.', { timeout: 5000 });
-    ok(!senderPost && await p.evaluate(() => !window.__calls.length) && (await p.textContent('.bd-total')).includes('5.09'),
+    await ready(p);
+    ok(!senderPost && await p.evaluate(() => !window.__calls.length) && (await p.textContent('.bd-total')).includes('5.801221'),
       '/confirm: new total reviewed before registering a sender or signing');
     // flip `sent` once DoContract is called
     const poll = setInterval(async () => { try { if (await p.evaluate(() => window.__sentFlag)) sent = true; } catch {} }, 100);
@@ -672,6 +820,7 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
       ok(Math.abs(lay.w - lay.dl) < 1 && lay.disp === 'block' && lay.wb === 'break-all', '/pay "To" spans the full width, address as a block chip ' + JSON.stringify(lay)); }
     await p.evaluate(() => { const orig = window.__FLICK_TEST_WALLET__.DoContract; window.__FLICK_TEST_WALLET__.DoContract = async (tx) => { window.__sentFlag = true; return orig(tx); }; });
     const poll = setInterval(async () => { try { if (await p.evaluate(() => window.__sentFlag)) paid = true; } catch {} }, 100);
+    await ready(p);
     await p.click('button:has-text("Pay remaining 2.499 GNOT")');
     await p.waitForSelector('text=Payment sent', { timeout: 10000 });
     clearInterval(poll);
@@ -694,6 +843,7 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
     ], []));
     await p.goto(`${BASE}/pay?to=${TO}&ref=shared`);
     await p.fill('.input-amount', '2.5');
+    await ready(p);
     await p.click('button:text-is("Pay")');
     await p.waitForFunction(() => window.__calls.length === 1);
     otherPaid = true;
@@ -717,6 +867,7 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
         JSON.stringify({ total: 2500000, count: 1, lastPayer: SENDER, lastAt: now }))],
     ], []));
     await p.goto(`${BASE}/pay?to=${TO}&ref=outage&amount=2.5`);
+    await ready(p);
     await p.click('button:has-text("Pay 2.5 GNOT")');
     await p.waitForSelector('text=Confirming on chain');
     phase = 'down';
@@ -749,6 +900,8 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
     count = 2;
     await p.evaluate(() => window.dispatchEvent(new Event('focus')));
     const updated = await p.waitForSelector('text=2 GNOT received (2 payments)', { timeout: 4500 }).then(() => true, () => false);
+    ok(await p.isVisible('.lead:has-text("Received 2 GNOT")') && await p.isVisible('text=Paid to'),
+      '/request: the paid heading and recipient label reflect the received total');
     ok(updated, '/request: second contribution updates the open total without reloading');
     ok(await p.evaluate(() => !window.__changes && document.querySelectorAll('.result > .burst').length === 1),
       '/request: later contributions leave the title and celebration alone');
@@ -798,6 +951,7 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
     await p.waitForSelector('text=The payment changed');
     ok((await p.evaluate(() => window.__calls.length)) === 0, '/pay: updated balance requires fresh confirmation');
     total = 2500000;
+    await ready(p);
     await p.getByRole('button', { name: 'Pay remaining 1 GNOT' }).click();
     await p.waitForSelector('button:has-text("Pay again anyway")');
     ok((await p.evaluate(() => window.__calls.length)) === 0, '/pay: another payer finished before signing');
@@ -812,6 +966,7 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
         return { code: 4001, status: 'failure', type: 'TRANSACTION_FAILED', data: { log: 'VM panic: payment total changed' } };
       };
     });
+    await ready(p);
     await p.click('button:has-text("Pay 2.5 GNOT")');
     await p.waitForSelector('text=The payment changed', { timeout: 6000 });
     ok(await p.isVisible('button:has-text("Pay again anyway")') && !await p.isVisible('text=Payment sent'),
@@ -874,10 +1029,12 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
     await p.waitForSelector('button:has-text("Pay 0.1 GNOT")', { timeout: 8000 });
     ok(await p.isVisible('text=The minimum payment is 0.1 GNOT, so you’d pay 0.1 GNOT to finish this request.'), '/pay remainder < minimum: explained');
     for (minAmount of [200000, 100000]) {
+      await ready(p);
       await p.click('.page-pay button:has-text("Pay 0.")');
       await p.waitForSelector(`button:has-text("Pay ${minAmount / 1000000} GNOT")`, { timeout: 5000 });
       ok(await p.evaluate(() => window.__calls.length === 0), '/pay: review updated top-up without signing ' + minAmount);
     }
+    await ready(p);
     await p.click('button:has-text("Pay 0.1 GNOT")');
     await p.waitForSelector('text=Payment sent', { timeout: 10000 });
     const vmin = (await p.evaluate(() => window.__calls)).pop().messages[0].value;
@@ -893,6 +1050,7 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
     await p.click('.amount-option:last-child');
     ok(await p.inputValue('.input-amount') === '1000', 'open payment accepts the whole-number choice');
     await p.fill('.input-amount', '2');
+    await ready(p);
     await p.click('.page-pay button.btn-primary:has-text("Pay")');
     await p.waitForFunction(() => window.__calls.length > 0, null, { timeout: 5000 });
     ok(await p.evaluate(() => window.__calls[0].messages[0].value.func === 'Pay'), 'open requests still allow independent payments');
@@ -917,9 +1075,9 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
     ok(await p.isVisible('text=Sending needs the Adena extension on a computer'), 'mobile /confirm notice');
     ok(/Open this page there to confirm\. (59|60) minutes left \(\d\d:\d\d\)\./.test(await p.textContent('.note-mobile')), 'expiry under 1 h: "N minutes left (HH:MM)": ' + (await p.textContent('.note-mobile')));
     ok(!(await p.isVisible('.wallet-panel')), 'mobile /confirm: wallet block replaced');
-    ok(await p.locator('.breakdown + .note').evaluate(el => parseFloat(getComputedStyle(el).marginTop) >= 12), 'mobile /confirm: space before phone notice');
+    ok(await p.locator('.cost-preview + .note').evaluate(el => parseFloat(getComputedStyle(el).marginTop) >= 12), 'mobile /confirm: space before phone notice');
     ok(await p.isVisible('.breakdown >> text=Storage (est.)'), 'unbound: storage row');
-    ok(/≈\s*1\.1\s*GNOT/.test(await p.textContent('.bd-total')), 'unbound total = amount + relay fee + network fee + storage (≈): ' + (await p.textContent('.bd-total')));
+    ok((await p.textContent('.bd-total')).includes('—'), 'disconnected mobile: no invented total');
     ok(await p.isVisible('text=coffee 👩‍💻'), 'memo with ZWJ emoji kept');
     await p.click('button:has-text("Send this page to my computer")');
     const shared = await p.evaluate(() => window.__shared);
@@ -983,6 +1141,7 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
     const feeRow = await p.textContent('.bd-row:has(dt:text-is("Relay fee")) dd');
     ok(/^0\.28125\s*GNOT$/.test(feeRow.trim()), 'gas 15x: relay fee in the breakdown raised to 0.28125: ' + feeRow);
     ok(await p.isVisible('text=Above the 0.03 GNOT minimum because network fees are higher'), 'gas 15x: breakdown says why the relay fee is higher');
+    await ready(p);
     await p.click('button:has-text("Create link")');
     await p.waitForTimeout(1500);
     const tx = (await p.evaluate(() => window.__calls))[0];
@@ -1308,6 +1467,7 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
     await p.goto(`${BASE}/send`);
     await p.waitForSelector('text=Connected');
     await p.fill('.input-amount', '2');
+    await ready(p);
     await p.click('button:has-text("Create link")');
     await p.waitForSelector('text=Approve the transaction in Adena');
     ok(await p.isDisabled('button:has-text("Create link")'), 'submission locked during wallet request');
@@ -1329,7 +1489,8 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
     ok((await p.getAttribute('.input-amount', 'placeholder')) === '0.00', 'English placeholder');
     await p.fill('.input-amount', '2,5');
     await p.waitForTimeout(200);
-    ok((await p.textContent('.bd-total')).includes('2.585'), 'decimal comma input is displayed with a decimal point');
+    await ready(p);
+    ok((await p.textContent('.bd-total')).includes('3.023258'), 'decimal comma input is displayed with a decimal point');
     ok(await p.isVisible('text=Network fee'), 'English network fee label');
     await p.route(`${RPC}/**`, rpcHandler([[/^Config\(\)$/, goq(CONFIG)], [/^PayStatus/, goq('')]], []));
     await p.goto(`${BASE}/pay?to=${TO}&amount=1234.5&ref=locale1`);
@@ -1513,6 +1674,7 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
     await p.goto(`${BASE}/send`);
     await p.waitForSelector('text=Connected');
     await p.fill('.input-amount', '1');
+    await ready(p);
     await p.click('button:has-text("Create link")');
     await p.waitForSelector('text=Your Flick is ready', { timeout: 8000 });
     ok(await p.isVisible('text=This browser does not allow saving the link') && await p.evaluate(() => !localStorage.getItem('flick.links.v1')),
@@ -1540,6 +1702,7 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
     await p.waitForSelector('text=Connected');
     await p.fill('.input-amount', '2');
     settings.minFee = 60000;
+    await ready(p);
     await p.click('button:has-text("Create link")');
     await p.waitForSelector('text=The details changed.', { timeout: 5000 });
     ok(await p.evaluate(() => !window.__calls.length) && (await p.textContent('.breakdown')).includes('0.06'),
@@ -1577,6 +1740,7 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
     await p.click('button:has-text("Create link")');
     await p.waitForSelector('text=The details changed.', { timeout: 5000 });
     ok(await p.evaluate(() => !window.__calls.length), '/send: review shortened expiry on config retry');
+    await ready(p);
     await p.click('button:has-text("Create link")');
     ok(await p.waitForSelector('text=Your Flick is ready', { timeout: 8000 }).then(() => true, () => false), '/send: contract settings re-read on submit after a failed first load');
     const args = (await p.evaluate(() => window.__calls))[0].messages[0].value.args;
@@ -1586,6 +1750,7 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
     await p.goto(`${BASE}/send`);
     await p.waitForSelector('text=Connected');
     await p.fill('.input-amount', '1.5');
+    await ready(p);
     await p.click('button:has-text("Create link")');
     await p.waitForTimeout(300);
     await p.click('a.nav-link:has-text("Request")');
@@ -1596,6 +1761,7 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
     ok(await p.isVisible('.input-amount') && (await p.inputValue('.input-amount')) === '7' && !(await p.isVisible('text=Your Flick is ready')), '/send: an abandoned earlier send does not replace the new form');
     // The Adena account changed since the page read it: a translated message, and the new account is shown.
     await p.evaluate((a) => { window.__acct = a; }, OTHER);
+    await ready(p);
     await p.click('button:has-text("Create link")');
     ok(await p.waitForSelector('text=Your Adena account changed. Nothing was sent; check which account is connected and try again.', { timeout: 8000 }).then(() => true, () => false), 'account changed mid-flow: translated message');
     ok(await p.waitForSelector('.wallet-panel >> text=g1us84', { timeout: 4000 }).then(() => true, () => false), 'account changed mid-flow: the new account is shown');
@@ -1653,10 +1819,16 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
     const list = [rec(1), rec(2, { amount: 'abc' }), rec(3, { created: 1e20 }), rec(4, { memo: { a: 1 } }), ...Array.from({ length: 116 }, (_, i) => rec(i + 5))];
     await ctx.addInitScript((v) => { if (location.protocol === 'about:') return; if (!sessionStorage.getItem('seeded')) { localStorage.setItem('flick.links.v1', v); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(list));
     const checked = [];
+    await p.route(`${SERVER}/api/settlement/*`, r => {
+      const id = r.request().url().split('/').pop();
+      const fate = { 7: 'claimed', 8: 'cancelled', 9: 'refunded' }[id] || 'cancelled';
+      return r.fulfill({ headers: { 'access-control-allow-origin': '*' },
+        json: { chainId: SITE_CFG.chainId, realm: id === '6' ? 'other' : REALM, id, settlement: { height: 24, fate } } });
+    });
     let failed = true;
     await p.route(`${RPC}/**`, rpcHandler([[/^EnvelopeOf\((\d+)\)/, (expr) => {
       const id = Number(/\((\d+)\)/.exec(expr)[1]);
-      if (id === 6) return goq('');
+      if (id >= 6 && id <= 9) return goq('');
       if (id === 5 && failed) return goq('{');
       return goq(JSON.stringify({ id, kind: 'link', sender: SENDER, amount: 1000000, fee: 30000, created: now - 100,
         expires: now + 360000, expired: id === 1, key: id.toString(16).padStart(64, '0'), memo: '' }));
@@ -1673,7 +1845,13 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
     ok(!await retryRow.locator('button:has-text("Copy link")').count(), '/mine: failed checks hide sharing actions');
     const closed = p.locator('.local-list li.env').nth(2);
     await closed.locator('.pill:text-is("No longer claimable")').waitFor();
-    ok(await closed.locator('button').count() === 1, '/mine: settled links have no copy or QR actions');
+    ok(await closed.locator('button:has-text("Copy link"),button:text-is("QR")').count() === 0, '/mine: settled links have no copy or QR actions');
+    await p.locator('.local-list li.env').nth(5).scrollIntoViewIfNeeded();
+    for (const label of ['Claimed', 'Cancelled', 'Refunded']) {
+      const pill = p.locator(`.local-list .pill:text-is("${label}")`).first();
+      await pill.waitFor({ timeout: 4000 });
+      ok(await pill.isVisible(), `/mine: result from matching chain and realm · ${label}`);
+    }
     failed = false;
     await retryRow.locator('button:text-is("Try again")').click();
     await retryRow.locator('button:has-text("Copy link")').waitFor();

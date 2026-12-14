@@ -1,3 +1,4 @@
+import { costPreview } from '../ui/costs';
 import { cfg, wallet } from '../env';
 import { t, tn } from '../i18n';
 import { normalizeAddress } from '../lib/bech32';
@@ -9,6 +10,7 @@ import { isMobile, isRef, memoOk, sleepUnlessAborted } from '../lib/util';
 import type { PageCtx } from '../router';
 import {
   amountEntry,
+  bdRow,
   fmtPlain,
   errorExtra,
   focusTitle,
@@ -134,6 +136,21 @@ export default function pay(ctx: PageCtx) {
   const payBtn = h('button', { type: 'button', class: 'btn btn-primary btn-lg btn-block' },
     req.amount !== null ? t('pay.cta', { amount: fmt(req.amount) }) : t('pay.ctaAny'));
 
+  const paymentAmount = () => {
+    const parsed = parseGnot(amountInput.value);
+    return fixedAmount ?? (parsed.ok ? parsed.ugnot : null);
+  };
+  const costs = costPreview(ctx.signal, () => {
+    const send = paymentAmount();
+    if (!rc || rc.paused || send === null || send < rc.minAmount) return null;
+    return req.amount === null ? { func: 'Pay', args: [req.to, req.ref], send }
+      : { func: 'PayIfUnchanged', args: [req.to, req.ref, String(before?.total ?? 0n)], send };
+  }, () => {
+    const amount = paymentAmount();
+    return amount ? [bdRow(t('send.bd.recipient'), gnot(amount))] : [];
+  });
+  amountInput.addEventListener('input', () => costs.update());
+
   /** Adapts heading and button to what was already paid under this request. */
   const applyPrior = (s: PayStatus | null) => {
     const total = s?.total ?? 0n;
@@ -169,6 +186,7 @@ export default function pay(ctx: PageCtx) {
       before = latest;
       mount(prior, before && before.total > 0n ? paidNote(req, before) : null);
       applyPrior(before);
+      costs.update(0);
       return true;
     } catch {
       return false;
@@ -227,14 +245,18 @@ export default function pay(ctx: PageCtx) {
       status.set('error', t('pay.err.min', { min: fmtPlain(rc.minAmount) }));
       return;
     }
+    if (!await costs.review(account.address)) {
+      status.set('warn', t('cost.review'));
+      return;
+    }
     status.set('busy', t('send.st.approve'));
     let tx;
     try {
       // Another wallet may settle while Adena is open. Check the reviewed
       // total inside the same transaction that forwards a fixed payment.
       tx = req.amount === null
-        ? await wallet().call(account.address, 'Pay', [req.to, req.ref], amount, ctx.signal, () => amountInput.value === shownAmount)
-        : await wallet().call(account.address, 'PayIfUnchanged', [req.to, req.ref, baseTotal.toString()], amount, ctx.signal);
+        ? await wallet().call(account.address, 'Pay', [req.to, req.ref], amount, ctx.signal, () => costs.current() && amountInput.value === shownAmount)
+        : await wallet().call(account.address, 'PayIfUnchanged', [req.to, req.ref, baseTotal.toString()], amount, ctx.signal, costs.current);
     } catch (e) {
       if (e instanceof WalletError && e.kind === 'txFailed' && e.detail.includes('payment total changed')) {
         const updated = await refreshPrior();
@@ -303,7 +325,7 @@ export default function pay(ctx: PageCtx) {
     isMobile()
       ? card(notice('info', h('p', null, t('pay.mobile')), shareOrCopyButton({ title: 'Flick', url: () => location.href }, t('common.sendPage'), 'btn btn-secondary')),
           h('p', { class: 'help' }, t('pay.trust')))
-      : card(amountField?.el ?? null, walletPanel(ctx.signal), topUpNote, payBtn, status.el, h('p', { class: 'help' }, t('pay.trust'))),
+      : card(amountField?.el ?? null, walletPanel(ctx.signal), topUpNote, costs.el, payBtn, status.el, h('p', { class: 'help' }, t('pay.trust'))),
   );
   return root;
 }

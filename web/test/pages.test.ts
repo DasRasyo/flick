@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { chatName, escapeControls, intentClosed, intentHandle, parseConfirmId } from '../src/pages/confirm';
 import { backToChatUrl, parseLinkTarget, platformLabel, tokenPlatform } from '../src/pages/link';
-import { DEPOSIT_ESTIMATE } from '../src/lib/fees';
+import { increased } from '../src/lib/fees';
 import { parseLinkResult } from '../src/lib/server';
 import { roundedDuration, validUntilText, withLink } from '../src/ui/components';
 import { recipientLabel } from '../src/pages/mine';
@@ -242,7 +242,10 @@ describe('shared helpers', () => {
     expect(backToChatUrl('x')).toBeNull();
     expect(backToChatUrl(undefined)).toBeNull();
   });
-  it('shares one storage deposit estimate between /send and /confirm', () => {
-    expect(DEPOSIT_ESTIMATE).toBe(30_000n);
+  it('requires a new decision when cost rises or a storage refund falls', () => {
+    const shown = { fee: 11058n, deposit: 482200n, refund: 0n };
+    expect(increased(shown, shown)).toBe(false);
+    expect(increased(shown, { ...shown, deposit: 482201n })).toBe(true);
+    expect(increased({ ...shown, refund: 1n }, shown)).toBe(true);
   });
 });

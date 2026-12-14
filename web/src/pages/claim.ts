@@ -458,7 +458,7 @@ function successView(c: { amount: bigint; to: string; txHash: string; selfFee?: 
       ? t('claim.done.lead') : t('claim.done.self', { fee: fmt(c.selfFee) }), t('claim.done.eyebrow')),
     card(
       h('p', null, t('claim.done.to'), ' ', addr(c.to, true)),
-      h('p', null, t('claim.done.next')),
+      h('p', null, h('strong', null, t('claim.done.next', { network: cfg().chainName }))),
       c.txHash ? txLine(c.txHash) : null,
       h('p', null, extLink(gnowebRealmUrl(cfg()), t('claim.done.realm'), 'inline-link')),
     ),

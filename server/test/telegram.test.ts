@@ -23,12 +23,15 @@ import {
   START_REQUEST,
   confirmClosed,
   DM_REACTION,
+  ERROR_REACTION,
   welcomeOnJoin,
   type Deps,
   type TgReply,
 } from "../src/telegram/handlers.js";
 import { ADDR_BOB, envelope, flush } from "./fakes.js";
 import { alice, bob, makeCore, WEB } from "./helpers.js";
+
+import { replyTarget } from "../src/telegram/index.js";
 
 let env: ReturnType<typeof makeCore>;
 afterEach(() => env?.store.close());
@@ -53,6 +56,44 @@ const group = (text: string, replyTo: typeof bob | null = bob) => ({
   from: alice,
   text,
   replyTo,
+});
+
+describe("group reply metadata", () => {
+  const msg = { reply_to_message: undefined, message_id: 10, date: 123, chat: { type: "group" as const, id: -100123, title: "Builders" },
+    from: { id: 222, is_bot: false, first_name: "Bob" } };
+
+  it.each([["Great guide!", "/flick"], ["/stats@FlickBot", "/flick@FlickBot"]])("confirms one payment for a reply to %s", async (text, command) => {
+    env = makeCore();
+    const { d, sent } = deps();
+    const { target } = replyTarget({ reply_to_message: { ...msg, text } });
+    const r = await handleGroupFlick(env.core, { ...group(command + " 10 Great work!"), replyTo: target }, d);
+    expect(r?.react).toBe(DM_REACTION);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]![1].html).toContain("to <b>Bob</b>");
+    expect(env.store.listPending()).toHaveLength(1);
+  });
+
+  it("deduplicates concurrent updates for the same command", async () => {
+    env = makeCore();
+    const { d, sent } = deps();
+    const run = () => handleGroupFlick(env.core, group("/flick 10 Great work!"), d);
+    const results = await Promise.all([run(), run()]);
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(sent).toHaveLength(1);
+    expect(env.store.listPending()).toHaveLength(1);
+  });
+
+  it("does not infer an author from missing replies, topic headers or quotes", async () => {
+    env = makeCore();
+    const { d, sent } = deps();
+    expect(replyTarget({ reply_to_message: { ...msg, forum_topic_created: { name: "Topic", icon_color: 1 } } }).reason).toBe("topic_header");
+    expect(replyTarget({ reply_to_message: { ...msg, from: undefined } }).reason).toBe("missing_author");
+    const r = await handleGroupFlick(env.core, group("/flick 10 Great work!", replyTarget({}).target), d);
+    expect(r?.react).toBe(ERROR_REACTION);
+    expect(r?.html).not.toMatch(/Great work|10/);
+    expect(sent[0]![1].html).toContain("/stats@FlickBot");
+    expect(env.store.listPending()).toHaveLength(0);
+  });
 });
 
 describe("parseFlickCommand", () => {
@@ -115,7 +156,7 @@ describe("ambiguous chat amounts", () => {
     env = makeCore();
     const { d, sent } = deps();
     const r = await handleGroupFlick(env.core, group("/flick 1 000 thanks"), d);
-    expect(r).toMatchObject({ react: DM_REACTION }); // the error went to the private chat
+    expect(r).toMatchObject({ react: ERROR_REACTION }); // the error went to the private chat
     expect(sent).toHaveLength(1);
     expect(sent[0]![1].html).toMatch(/could be read two ways/);
     expect(sent[0]![1].buttons).toBeUndefined();
@@ -149,7 +190,7 @@ describe("group /flick", () => {
     env = makeCore();
     const { d } = deps(false);
     for (let amount = 1; amount <= 5; amount++) {
-      await handleGroupFlick(env.core, group(`/flick ${amount}`), d);
+      await handleGroupFlick(env.core, { ...group(`/flick ${amount}`), messageId: amount }, d);
       env.clock.t += 1000;
     }
     env.clock.t += 890_000;
@@ -188,7 +229,7 @@ describe("group /flick", () => {
     env = makeCore();
     const { d, sent } = deps();
     const r = await handleGroupFlick(env.core, group("/flick 5", { ...bob, ...patch }), d);
-    expect(r?.react).toBe(DM_REACTION);
+    expect(r?.react).toBe(ERROR_REACTION);
     expect(sent).toHaveLength(1);
     expect(sent[0]![1].html).toMatch(/^Reply to a person’s message/);
     expect(env.store.listPending()).toHaveLength(0);
@@ -218,7 +259,7 @@ describe("group /flick", () => {
   it("requires a reply and a valid amount (answered in the group when the bot can't DM)", async () => {
     env = makeCore();
     const { d, sent } = deps(false);
-    expect((await handleGroupFlick(env.core, group("/flick 5", null), d))?.html).toMatch(/Reply to/);
+    expect((await handleGroupFlick(env.core, group("/flick 5", null), d))?.html).toContain("/stats@FlickBot");
     expect((await handleGroupFlick(env.core, group("/flick abc"), d))?.html).toMatch(/not an amount/);
     expect((await handleGroupFlick(env.core, group("/flick 1.000"), d))?.html).toMatch(/Which amount/);
     expect((await handleGroupFlick(env.core, group("/flick <b>x</b>"), d))?.html).not.toContain("<b>x");

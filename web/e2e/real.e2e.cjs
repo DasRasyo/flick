@@ -100,6 +100,7 @@ async function walletContext(b, addr) {
     ok((await p.textContent('.wallet-balance')).replace(/\s+/g, ' ').trim() === 'Balance 1000 GNOT', 'balance next to the amount input has no thousands separator');
     await p.fill('.input-amount', '1.5');
     await p.fill('textarea', 'Real e2e gift');
+    await p.waitForSelector('.bd-total:has-text("GNOT")', { timeout: 15000 });
     await p.click('button:has-text("Create link")');
     await p.waitForSelector('text=Your Flick is ready', { timeout: 30000 });
     link = await p.inputValue('.link-input');
@@ -160,6 +161,7 @@ async function walletContext(b, addr) {
     const before = balance(BOB);
     await p.goto(request.href);
     await p.waitForSelector('button:has-text("Pay 0.7 GNOT")', { timeout: 15000 });
+    await p.waitForSelector('.bd-total:has-text("GNOT")', { timeout: 15000 });
     await p.click('button:has-text("Pay 0.7 GNOT")');
     await p.waitForSelector('text=Paid ✓', { timeout: 30000 });
     await q.waitForSelector('h1:text-is("You got paid!")', { timeout: 15000 });
@@ -186,6 +188,7 @@ async function walletContext(b, addr) {
     await p.goto(`${BASE}/send`);
     await p.waitForSelector('text=Connected', { timeout: 15000 });
     await p.fill('.input-amount', '0.3');
+    await p.waitForSelector('.bd-total:has-text("GNOT")', { timeout: 15000 });
     await p.click('button:has-text("Create link")');
     await p.waitForSelector('text=Your Flick is ready', { timeout: 30000 });
     const l2 = await p.inputValue('.link-input');
@@ -194,7 +197,8 @@ async function walletContext(b, addr) {
     await p.waitForSelector('.env-list .env', { timeout: 15000 });
     const row = p.locator('.env-list .env', { hasText: '0.3' }).first();
     await row.locator('button:text-is("Cancel")').click();
-    await row.locator('button:has-text("Yes, cancel and refund 0.3 GNOT")').click();
+    await row.locator('.cost-preview:has-text("Estimated using a live simulation")').waitFor({ timeout: 15000 });
+    await row.locator('button:has-text("Yes, cancel and refund 0.33 GNOT")').click();
     await p.waitForSelector('text=Cancelled: 0.3 GNOT and the 0.03 GNOT relay fee are back in your wallet.', { timeout: 30000 });
     ok(qeval(`EnvelopeOf(${id})`).includes('("" string)'), 'envelope cancelled on chain');
     await ctx.close();
