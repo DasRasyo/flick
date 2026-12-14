@@ -97,7 +97,7 @@ describe("memo rules match the realm", () => {
   it("rejects a self-send in English", async () => {
     env = makeCore();
     const r = await env.core.createIntent({ platform: "discord", guildId: "g", channelId: "c", sender: alice, recipient: alice, amountText: "1" });
-    expect(r).toEqual({ ok: false, error: "You can’t flick yourself." });
+    expect(r).toEqual({ ok: false, error: "Choose someone else. You can’t send GNOT to yourself." });
   });
 });
 
@@ -169,7 +169,7 @@ describe("claim outcomes", () => {
     expect(await env.core.claimFor("discord", bob.id)).toEqual({ kind: "delivering", amount: 7_000_000, probation: false });
     await flush();
     expect(env.tx.sends("ClaimPending").map((c) => c.args[1])).toEqual(["5", "5"]); // batches of 5: 5 + the remaining 2
-    expect(rec.dms).toEqual([["222", "7 GNOT arrived at g1z2pl…sjsg. Pass it on: `/flick` works in any server with Flick."]]);
+    expect(rec.dms).toEqual([["222", "✓ 7 GNOT arrived at g1z2pl…sjsg.\n\nWant to pass it on? Use `/flick` in a server with Flick."]]);
   });
 
   it("on probation: reports the first batch and the (true) daily-limit line", async () => {
@@ -191,7 +191,7 @@ describe("claim outcomes", () => {
     expect(outcome).toEqual({ kind: "delivering", amount: null, probation: true });
     expect(claimText(outcome, "discord")).not.toContain("10 GNOT");
     await flush();
-    expect(rec.dms[0]?.[1]).toMatch(/^1 GNOT arrived/);
+    expect(rec.dms[0]?.[1]).toMatch(/^✓ 1 GNOT arrived/);
   });
 
   it("capped by the daily limit → capped (keeper delivers later)", async () => {
@@ -216,7 +216,7 @@ describe("claim outcomes", () => {
     // Queue capacity and the per-account cooldown have separate messages.
     const o = await env.core.claimFor("discord", bob.id);
     expect(o).toEqual({ kind: "relay_busy" });
-    expect(claimText(o, "discord")).toBe("Lots of deliveries are going out right now. Your GNOT is safe; try /claim again in a minute.");
+    expect(claimText(o, "discord")).toBe("I’m processing other payments. Try /claim again in a minute.");
     expect(claimText({ kind: "busy" }, "discord")).toBe("You just checked for Flicks. Please wait 30 seconds before using /claim again.");
   });
 
@@ -270,7 +270,7 @@ describe("post-delivery DMs", () => {
     const { token } = env.tokens!.issue("discord:222", nowSec());
     await env.core.link({ token, address: ADDR_BOB });
     await flush();
-    expect(rec.dms).toEqual([["222", "2.5 GNOT arrived at g1z2pl…sjsg. Pass it on: `/flick` works in any server with Flick."]]);
+    expect(rec.dms).toEqual([["222", "✓ 2.5 GNOT arrived at g1z2pl…sjsg.\n\nWant to pass it on? Use `/flick` in a server with Flick."]]);
   });
 
   it("Telegram gets the reply-based /flick hint", async () => {
@@ -284,9 +284,9 @@ describe("post-delivery DMs", () => {
     await env.core.notifyReceived("telegram:222", 1_000_000);
     await env.core.notifyReceived("telegram:444", 1_000_000); // not bound (or chain unreachable): no DM
     expect(rec.dms).toEqual([
-      ["222", "2.125 GNOT arrived at g1z2pl…sjsg. Pass it on: reply to a friend’s message with /flick 1."],
-      ["333", "2.125 GNOT arrived at g1z2pl…sjsg. Pass it on: reply to a friend’s message with /flick 1."],
-      ["222", "1 GNOT arrived at g1z2pl…sjsg. Pass it on: reply to a friend’s message with /flick 1."],
+      ["222", "✓ 2.125 GNOT arrived at g1z2pl…sjsg.\n\nWant to pass it on? Reply to a friend in a group with /flick followed by the amount in GNOT."],
+      ["333", "✓ 2.125 GNOT arrived at g1z2pl…sjsg.\n\nWant to pass it on? Reply to a friend in a group with /flick followed by the amount in GNOT."],
+      ["222", "✓ 1 GNOT arrived at g1z2pl…sjsg.\n\nWant to pass it on? Reply to a friend in a group with /flick followed by the amount in GNOT."],
     ]);
   });
 
@@ -300,7 +300,7 @@ describe("post-delivery DMs", () => {
     env.chain.bindings.set("discord:222", ADDR_BOB);
     await env.core.pollOnce();
     await flush();
-    expect(rec.dms).toEqual([["222", "5 GNOT arrived at g1z2pl…sjsg. Pass it on: `/flick` works in any server with Flick."]]);
+    expect(rec.dms).toEqual([["222", "✓ 5 GNOT arrived at g1z2pl…sjsg.\n\nWant to pass it on? Use `/flick` in a server with Flick."]]);
     expect(env.store.getIntent(i.id)!.fate).toBeNull(); // direct: nothing to track
   });
 
@@ -497,7 +497,7 @@ describe("announcement tracking", () => {
     env.clock.t += 10 * 3600_000; // 20 h left
     await env.core.trackAnnounced();
     await env.core.trackAnnounced();
-    expect(dms).toEqual([["222", "A Flick of 5 GNOT for you expires in about 20 hours. Use /claim to collect it before it goes back to the sender."]]);
+    expect(dms).toEqual([["222", "5 GNOT is waiting for you. Use /claim within about 20 hours. After that, the sender can get a refund."]]);
   });
 });
 
@@ -506,7 +506,7 @@ describe("expiry nudge wording", () => {
     env = makeCore();
     const { dms } = await announcedWaiting(4, nowSec() + 50 * 60);
     await env.core.trackAnnounced();
-    expect(dms).toEqual([["222", "A Flick of 5 GNOT for you expires in about 1 hour. Use /claim to collect it before it goes back to the sender."]]);
+    expect(dms).toEqual([["222", "5 GNOT is waiting for you. Use /claim within about 1 hour. After that, the sender can get a refund."]]);
   });
 });
 
@@ -648,7 +648,7 @@ describe("an envelope already gone at the first check", () => {
     expect(announced).toHaveLength(1);
     expect(announced[0]!.direct).toBe(true);
     expect(intent.fate).toBeNull(); // nothing left to track
-    expect(dms).toEqual([["222", "5 GNOT arrived at g1z2pl…sjsg. Pass it on: `/flick` works in any server with Flick."]]);
+    expect(dms).toEqual([["222", "✓ 5 GNOT arrived at g1z2pl…sjsg.\n\nWant to pass it on? Use `/flick` in a server with Flick."]]);
   });
 
   it.each(["Cancelled", "Refunded", null] as const)("%s (or no event found) → not announced", async (event) => {
@@ -736,7 +736,7 @@ describe("the sender's confirm message", () => {
     expect(edits).toEqual(["expired", "done"]);
   });
 
-  it("becomes “Sent ✓” once announced", async () => {
+  it("becomes “✓ Sent” once announced", async () => {
     env = makeCore();
     const rec = closer();
     env.core.registerAnnouncer("discord", rec.a);
@@ -795,7 +795,7 @@ describe("an announcement that can't be posted", () => {
     await env.core.pollOnce();
     await flush();
     expect(rec.dms).toEqual([
-      ["111", "Your Flick of 5 GNOT to Bob went through, but I couldn’t post it in the chat. Let them know: they can collect it with /claim."],
+      ["111", "You sent 5 GNOT to Bob. I couldn’t post in the chat. Ask the recipient to use /claim."],
     ]);
     expect(closed).toEqual(["done"]);
   });
@@ -813,7 +813,7 @@ describe("expiry nudge language", () => {
     await env.core.pollOnce();
     await env.core.trackAnnounced();
     expect(rec.dms).toEqual([
-      ["222", "A Flick of 5 GNOT for you expires in about 1 hour. Use /claim to collect it before it goes back to the sender."],
+      ["222", "5 GNOT is waiting for you. Use /claim within about 1 hour. After that, the sender can get a refund."],
     ]);
   });
 });

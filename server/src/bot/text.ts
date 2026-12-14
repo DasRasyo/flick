@@ -30,7 +30,7 @@ export function claimText(o: ClaimOutcome, platform: BotPlatform): string {
     case "not_yours":
       return t("claim.notYours");
     case "delivering":
-      return (o.amount === null ? t("claim.deliveringBatch") : t("claim.delivering", { amount: gnot(o.amount) })) + (o.probation ? " " + t("claim.probation") : "");
+      return (o.amount === null ? t("claim.deliveringBatch") : t("claim.delivering", { amount: gnot(o.amount) })) + (o.probation ? "\n\n" + t("claim.probation") : "");
     case "capped":
       return t("claim.capped");
     case "nothing_waiting":
@@ -51,7 +51,7 @@ export function claimText(o: ClaimOutcome, platform: BotPlatform): string {
     case "bind":
       // "Nothing is waiting" would read like an error before the setup steps: only say what waits.
       return (
-        (o.pending.count > 0 ? `${pendingLine(o.pending.count, o.pending.total)}\n` : "") +
+        (o.pending.count > 0 ? `${pendingLine(o.pending.count, o.pending.total)}\n\n` : "") +
         `${t("claim.bindIntro")}\n\n` +
         consentText(platform, o.expiresInMin)
       );

@@ -5,6 +5,7 @@ import type { TxResult, TxSender } from "./chain/types.js";
 import type { Config } from "./config.js";
 import { checkTurnstile } from "./http/turnstile.js";
 import { isG1Address, isHandle } from "./util/validate.js";
+import { formatGnot } from "./util/amount.js";
 import type { Logger } from "./log.js";
 
 export type LinkState = "ready" | "rapid_drop" | "low_balance" | "unavailable" | "not_configured";
@@ -88,6 +89,46 @@ export class LocalAttester implements Attester {
   }
 }
 
+// Operator DMs are plain text on both platforms. Never include a raw error,
+// a user handle, an address or a verification code.
+function operatorNotice(chain: string, now: number, title: string, detail: string, action: string, balance?: number | null): string {
+  const utc = new Date(now).toISOString().slice(0, 19).replace("T", " ");
+  const lines = [title, "Flick · " + chain + " · " + utc + " UTC", "", detail];
+  if (balance !== undefined) {
+    lines.push(balance === null ? "Attester balance unavailable." : "Attester balance · " + formatGnot(balance) + " GNOT");
+  }
+  return [...lines, "", action].join("\n");
+}
+
+function linkNotice(chain: string, now: number, result: LinkStatus, statusFailed: boolean): string {
+  const { state, balance } = result;
+  const pausedTitle = "⚠️ New account linking paused";
+  switch (state) {
+    case "ready":
+      return operatorNotice(chain, now, "✅ New account linking resumed",
+        "The signer is responding and the balance check passed. Users can link wallets again.",
+        "No action needed.", balance);
+    case "unavailable":
+      return operatorNotice(chain, now, pausedTitle,
+        statusFailed ? "The API couldn’t get a status response from the signer. Existing links remain in place."
+          : "Flick couldn’t verify the attester wallet or its balance. Existing links remain in place.",
+        statusFailed ? "Check the signer container and its connection to the API. Then check /api/health."
+          : "Check the signer’s wallet setup and RPC connection. Then check /api/health.", balance);
+    case "low_balance":
+      return operatorNotice(chain, now, pausedTitle,
+        "The attester balance is below the reserve for linking new accounts.",
+        "Check the attester balance and reserve on this network. After replenishing the balance, check /api/health.", balance);
+    case "rapid_drop":
+      return operatorNotice(chain, now, pausedTitle,
+        "A rapid balance drop within 10 minutes triggered a 15-minute pause.",
+        "Review recent account links and attester spending. Check /api/health before resuming normal operation.", balance);
+    case "not_configured":
+      return operatorNotice(chain, now, pausedTitle,
+        "Flick is missing a required setting for new wallet links.",
+        "Check the signer socket, Turnstile, operator recipient and bot configuration.");
+  }
+}
+
 // No customer identifiers in notifications. Retry undelivered warnings after
 // adapter startup or transient failures, and suppress repeats across restarts.
 export class LinkMonitor {
@@ -101,10 +142,13 @@ export class LinkMonitor {
   private nextTrafficNotice = 0;
 
   trafficNotice() {
-    if (this.now() < this.nextTrafficNotice) return;
-    this.nextTrafficNotice = this.now() + 10 * minute;
+    const now = this.now();
+    if (now < this.nextTrafficNotice) return;
+    this.nextTrafficNotice = now + 10 * minute;
     this.log.warn("extra account verification requested", { chain: this.chain });
-    void this.alert("Flick (" + this.chain + ") Several accounts used the same network or wallet. Extra verification is active.")
+    void this.alert(operatorNotice(this.chain, now, "ℹ️ Extra verification requested",
+      "Several accounts tried to link from the same network or to the same wallet. Affected users need a private code.",
+      "Monitor link activity if this continues. This check alone does not pause linking."))
       .then(sent => { if (!sent) this.log.warn("traffic alert delivery failed"); })
       .catch(() => this.log.warn("traffic alert delivery failed"));
   }
@@ -117,7 +161,8 @@ export class LinkMonitor {
   }
 
   private async update() {
-    const result = await this.service.status().catch((): LinkStatus => ({ address: null, balance: null, state: "unavailable" }));
+    const response = await this.service.status().catch(() => null);
+    const result: LinkStatus = response ?? { address: null, balance: null, state: "unavailable" };
     const { state, balance } = result;
     this.state = state;
     const last = this.db.prepare("SELECT * FROM link_alert WHERE chain=?").get(this.chain) as
@@ -130,14 +175,7 @@ export class LinkMonitor {
     const details = { state, balance, chain: this.chain };
     if (state === "ready") this.log.info("new account linking resumed", details);
     else this.log.warn("new account linking paused", details);
-    const reason: Record<LinkState, string> = {
-      ready: "New account linking resumed.",
-      low_balance: "New links paused. The attester balance is below the reserve.",
-      rapid_drop: "New links paused for 15 minutes due to a rapid balance drop. Review recent links.",
-      unavailable: "New links paused. Check signer and balance monitoring.",
-      not_configured: "New links paused. Check verification and operator settings.",
-    };
-    const message = "Flick (" + this.chain + ") " + reason[state] + (balance === null ? "" : " Balance: " + balance / 1e6 + " GNOT.");
+    const message = linkNotice(this.chain, now, result, response === null);
     if (await this.alert(message).catch(() => false)) {
       this.db.prepare("UPDATE link_alert SET delivered=1 WHERE chain=? AND state=?").run(this.chain, state);
     } else this.log.warn("operator alert delivery failed, retrying");

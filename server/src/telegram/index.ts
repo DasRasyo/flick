@@ -160,7 +160,7 @@ export async function startTelegram(core: BotCore, token: string, log: Logger, i
   bot.command("start", async (ctx) => {
     if (!ctx.from || !isPrivate(ctx)) return;
     const payload = ctx.match.trim();
-    for (const r of await handleStart(core, userOf(ctx.from), payload)) await reply(ctx, r);
+    for (const r of await handleStart(core, userOf(ctx.from), payload, botUsername)) await reply(ctx, r);
     if (payload === START_CONFIRM) {
       // The group no longer needs the "start a private chat" prompt.
       for (const p of startPrompts.get(String(ctx.from.id)) ?? []) {
@@ -213,13 +213,13 @@ export async function startTelegram(core: BotCore, token: string, log: Logger, i
   });
   bot.on("my_chat_member", async (ctx) => {
     const u = ctx.myChatMember;
-    const r = welcomeOnJoin(u.old_chat_member.status, u.new_chat_member.status, u.chat.type);
+    const r = welcomeOnJoin(u.old_chat_member.status, u.new_chat_member.status, u.chat.type, botUsername, core.webUrl);
     if (r) await bot.api.sendMessage(u.chat.id, r.html, sendOptions(r));
   });
   bot.catch((err) => log.warn("telegram handler failed", { err: errMsg(err.error) }));
 
   await bot.api.setMyCommands([
-    { command: "flick", description: "Reply to someone: /flick 5 thanks" },
+    { command: "flick", description: "Reply to a message with /flick and an amount in GNOT" },
     { command: "claim", description: "See and collect Flicks sent to you" },
     { command: "link", description: "Set or change your receiving address" },
     { command: "request", description: "Get a payment link: /request 5 lunch" },

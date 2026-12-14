@@ -23,22 +23,30 @@ describe("i18n", () => {
     }
   });
 
+  it("lets the sender choose the amount in both welcome messages", () => {
+    for (const intro of [t("welcome.telegram"), t("welcome.discord")]) {
+      expect(intro).toContain("/flick");
+      expect(intro).toContain("GNOT");
+      expect(intro).not.toMatch(/\/flick\s+\d|\d+\s+GNOT/);
+    }
+  });
+
   it("required texts", () => {
     expect(t("claim.bindIntro")).toBe(
-      "Set a receiving address to get your Flicks: use the button below, then connect Adena or paste a g1… address you already own. No wallet? Get Adena (browser extension, on a computer) at adena.app first.",
+      "Set a receiving address to get your Flicks. Tap the button below, then connect Adena or paste a g1… address you own.\n\nNo wallet yet? Install the Adena browser extension on a computer at adena.app.",
     );
     expect(t("consent", { platform: "Discord", minutes: 10 })).toBe(
-      "Your Discord account will be publicly linked to that address on-chain. The button works once, for 10 minutes; don’t share it. Flick never asks for your seed phrase or private key.",
+      "Your Discord account will be publicly linked to that address on-chain.\n\nThis link works once and expires in 10 minutes. Keep it private. Flick never asks for your seed phrase or private key.",
     );
     expect(t("claim.delivering", { amount: "5 GNOT" })).toBe(
-      "Sending 5 GNOT to your wallet now. It usually arrives within a minute. If it takes longer, check /claim for pending Flicks.",
+      "Sending 5 GNOT to your wallet. Check your balance in a minute. Use /claim to see what’s still waiting.",
     );
-    expect(t("claim.relayBusy")).toBe("Lots of deliveries are going out right now. Your GNOT is safe; try /claim again in a minute.");
-    expect(t("err.paused")).toBe("Sending new Flicks is paused for now. Anything already sent to you can still be collected with /claim.");
+    expect(t("claim.relayBusy")).toBe("I’m processing other payments. Try /claim again in a minute.");
+    expect(t("err.paused")).toBe("New payments are paused. Use /claim to see what’s waiting for you.");
     expect(t("claim.notYours")).toBe("This Flick is for someone else.");
     expect(t("claim.unknown")).toBe("I can’t find this Flick anymore. Use /claim to see what’s waiting for you.");
     expect(t("dm.received", { amount: "1 GNOT", address: "g1ab…cd" })).toBe(
-      "1 GNOT arrived at g1ab…cd. Pass it on: `/flick` works in any server with Flick.",
+      "✓ 1 GNOT arrived at g1ab…cd.\n\nWant to pass it on? Use `/flick` in a server with Flick.",
     );
     // Never asks for secrets; a user with no wallet is pointed to Adena, not to a seed phrase.
     expect(en["claim.bindIntro"]).toContain("adena.app");
@@ -64,7 +72,7 @@ describe("i18n", () => {
   it("render escapes parameters and literals separately, keeps Raw", () => {
     const esc = (s: string) => s.replace(/</g, "&lt;");
     expect(render("ann.sent", { sender: "<x>", amount: new Raw("<b>1</b>"), recipient: "y" }, esc, esc)).toBe(
-      "&lt;x> flicked <b>1</b> to y",
+      "✉️ &lt;x> sent <b>1</b> to y",
     );
   });
 

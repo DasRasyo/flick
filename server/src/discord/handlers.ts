@@ -26,6 +26,7 @@ export interface Reply {
   intentId?: string;
 }
 
+export const HELP_BUTTON = "flick-help";
 export const CLAIM_PREFIX = "flick-claim:";
 
 const eph = (content: string, extra: Partial<Reply> = {}): Reply => ({ content, ephemeral: true, mentionUsers: [], ...extra });
@@ -65,7 +66,7 @@ function confirmContent(core: BotCore, intent: Intent): string {
     note: intent.memo,
     timeLeft: core.confirmationTimeLeft(intent),
   };
-  return md(intent.memo ? "confirm.promptNote" : "confirm.prompt", params) + " " + t("confirm.adenaDiscord");
+  return md(intent.memo ? "confirm.promptNote" : "confirm.prompt", params) + "\n" + t("confirm.adenaDiscord");
 }
 
 /** What the sender's confirm message becomes once the send is done or the intent expired (no button). */
@@ -80,8 +81,11 @@ export function confirmClosed(intent: Intent, state: ConfirmState, web = ""): Re
 }
 
 /** One intro message when the bot joins a server. */
-export function buildWelcome(): Reply {
-  return { content: t("welcome.discord"), ephemeral: false, mentionUsers: [] };
+export function buildWelcome(web = ""): Reply {
+  const reply: Reply = { content: t("welcome.discord"), ephemeral: false, mentionUsers: [] };
+  reply.button = { label: t("welcome.guide"), customId: HELP_BUTTON };
+  if (web.startsWith("https://")) reply.link = { label: t("welcome.web"), url: web };
+  return reply;
 }
 
 /** `/flick user amount [note]` → ephemeral reply with the confirm link. */
@@ -205,8 +209,8 @@ export async function handleLink(core: BotCore, user: PlatformUser): Promise<Rep
 }
 
 export function handleHelp(core: BotCore | null = null): Reply {
-  let s = t("help.discord");
-  if (core?.webUrl) s += "\n" + t("help.web", { web: core.webUrl }) + "\n" + t("help.cancel", { web: core.webUrl });
+  let s = t("help.discord") + "\n\n" + t("help.waiting");
+  if (core?.webUrl) s += "\n\n" + t("help.web", { web: core.webUrl }) + "\n" + t("help.cancel", { web: core.webUrl });
   const invite = core?.invites.discord;
   if (invite) s += "\n\n" + t("help.inviteDiscord", { url: invite });
   return eph(s);
@@ -259,7 +263,7 @@ export function buildAnnouncement(intent: Intent, proofUrl = "", fate?: Fate | n
   const sender = new Raw(`<@${intent.senderId}>`);
   const recipient = new Raw(`<@${intent.recipientId}>`);
   let content = md("ann.sent", { sender, amount: bold(gnot(amount)), recipient });
-  if (intent.memo) content += `: “${escapeDiscord(intent.memo)}”`;
+  if (intent.memo) content += `\n“${escapeDiscord(intent.memo)}”`;
   // Only the recipient is pinged: the sender already knows what they did.
   const reply: Reply = { content, ephemeral: false, mentionUsers: [intent.recipientId] };
   if (intent.direct) {

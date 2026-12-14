@@ -33,7 +33,7 @@ describe("/flick", () => {
     const r = await handleFlick(env.core, { user: alice, guildId: "g", channelId: "c", target: bob, amount: "5", note: "lunch" });
     expect(r.ephemeral).toBe(true);
     expect(r.content).toBe(
-      "Send **5 GNOT** to **Bob** with the note “lunch”? Confirm in your wallet within 15 minutes. Adena runs on a computer: on a phone, run `/flick` again from Discord on your computer. No Adena yet? adena.app",
+      "Send **5 GNOT** to **Bob**?\n“lunch”\n\nConfirm in your wallet within 15 minutes.\nUse Adena on a computer. On mobile? Run `/flick` again from Discord on your computer. Get Adena at adena.app.",
     );
     expect(r.link?.url).toMatch(new RegExp(`^${WEB}/confirm#i=[0-9a-f]{32}$`));
     const id = new URLSearchParams(new URL(r.link!.url).hash.slice(1)).get("i")!;
@@ -44,7 +44,7 @@ describe("/flick", () => {
   it("preserves multilingual notes inside English confirmations", async () => {
     env = makeCore();
     const r = await handleFlick(env.core, { user: alice, guildId: "g", channelId: "c", target: bob, amount: "5", note: "café 你好" });
-    expect(r.content).toContain("Send **5 GNOT** to **Bob** with the note “café 你好”?");
+    expect(r.content).toContain("Send **5 GNOT** to **Bob**?\n“café 你好”");
     expect(r.link?.label).toBe("Confirm in wallet");
     const id = new URLSearchParams(new URL(r.link!.url).hash.slice(1)).get("i")!;
     expect(env.store.getIntent(id)?.memo).toBe("café 你好");
@@ -109,19 +109,23 @@ describe("/flick", () => {
     expect(env.store.listPending()).toHaveLength(0);
   });
 
-  it("the confirm reply becomes “Sent ✓” or “expired”, without a button", () => {
+  it("the confirm reply becomes “✓ Sent” or “expired”, without a button", () => {
     const i = { recipientName: "Bob *x*", amount: 5_000_000, chainAmount: 5_000_000 } as Intent;
-    expect(confirmClosed(i, "done")).toEqual({ content: "Sent ✓ **5 GNOT** to **Bob \\*x\\***.", ephemeral: true, mentionUsers: [] });
-    expect(confirmClosed(i, "expired").content).toContain("This confirm link has expired");
+    expect(confirmClosed(i, "done")).toEqual({ content: "✓ Sent **5 GNOT** to **Bob \\*x\\***.", ephemeral: true, mentionUsers: [] });
+    expect(confirmClosed(i, "expired").content).toContain("This confirmation expired");
     expect(confirmClosed(i, "done").link).toBeUndefined();
     expect(confirmClosed(i, "mismatch", WEB).content).toBe(
-      `Your wallet sent a different amount or recipient than this request, so I didn’t announce it in the chat. Check My Flicks: ${WEB}/mine`,
+      `The amount or recipient in your wallet transaction differs from this request. Flick skipped the chat announcement. Check your payment before trying again at ${WEB}/mine`,
     );
   });
 
   it("welcome message for a server that just added the bot", () => {
-    expect(buildWelcome()).toMatchObject({ ephemeral: false, mentionUsers: [], content: expect.stringMatching(/^Hi, I’m Flick\. .*`\/flick`.*`\/help`$/) });
-    expect(buildWelcome().content).toContain("You confirm in your own wallet (Adena on a computer); I never hold your keys. They don’t need a wallet yet");
+    const intro = buildWelcome(WEB);
+    expect(intro).toMatchObject({ ephemeral: false, mentionUsers: [], link: { label: "Explore Flick", url: WEB } });
+    for (const phrase of ["**Hey, I’m Flick!**", "`/flick`", "Adena on a computer", "I never hold your keys", "Your friend doesn’t even need a wallet yet", "`/help`"]) {
+      expect(intro.content).toContain(phrase);
+    }
+    expect(buildWelcome().link).toBeUndefined();
   });
 });
 
@@ -268,11 +272,11 @@ describe("claim, link, help", () => {
     env.chain.pending.set("discord:222", { count: 2, total: 1_500_000, ids: [1, 2] });
     const r = await handleClaim(env.core, bob);
     expect(r.ephemeral).toBe(true);
-    expect(r.content).toMatch(/^1\.5 GNOT is waiting for you \(2 Flicks\)\.\nSet a receiving address to get your Flicks: use the button below/);
-    expect(r.content).toContain("No wallet? Get Adena (browser extension, on a computer) at adena.app first.");
+    expect(r.content).toMatch(/^1\.5 GNOT is waiting for you \(2 Flicks\)\.\n\nSet a receiving address to get your Flicks\. Tap the button below/);
+    expect(r.content).toContain("No wallet yet? Install the Adena browser extension on a computer at adena.app.");
     expect(r.content).toContain("Your Discord account will be publicly linked to that address on-chain.");
     expect(r.content).toContain("Flick never asks for your seed phrase or private key.");
-    expect(r.content).toContain("The button works once, for 10 minutes; don’t share it.");
+    expect(r.content).toContain("This link works once and expires in 10 minutes. Keep it private.");
     expect(r.link?.url).toMatch(new RegExp(`^${WEB}/link#t=`));
     expect(r.content).not.toMatch(/realm/i);
   });
@@ -280,7 +284,8 @@ describe("claim, link, help", () => {
   it("/link with nothing waiting goes straight to the setup steps", async () => {
     env = makeCore();
     const r = await handleLink(env.core, bob);
-    expect(r.content).toMatch(/^Set a receiving address to get your Flicks: use the button below, then connect Adena or paste a g1… address you already own\..*\n\n.*The button works once, for 10 minutes; don’t share it\./);
+    expect(r.content).toMatch(/^Set a receiving address to get your Flicks\. Tap the button below, then connect Adena or paste a g1… address you own\./);
+    expect(r.content).toContain("This link works once and expires in 10 minutes. Keep it private.");
     expect(r.content).not.toContain("Nothing is waiting");
   });
 
@@ -289,7 +294,7 @@ describe("claim, link, help", () => {
     env.chain.bindings.set("discord:222", ADDR_BOB);
     const r = await handleLink(env.core, bob);
     expect(r.content).toBe(
-      "Flicks sent to you go to g1z2pl…sjsg. To switch to another address, use the Change address button and connect the wallet that holds g1z2pl…sjsg.",
+      "Your Flicks go to g1z2pl…sjsg.\n\nTo change it, select Change address and connect your current wallet.",
     );
     expect(r.link).toEqual({ label: "Change address", url: `${WEB}/link#rebind=discord%3A222` });
   });
@@ -309,7 +314,7 @@ describe("claim, link, help", () => {
     env.chain.envelopes.set(3, envelope({ id: 3, kind: "handle", key: "discord:222", amount: 5_000_000 }));
     env.chain.pending.set("discord:222", { count: 1, total: 5_000_000, ids: [3] });
     expect((await handleClaimButton(env.core, CLAIM_PREFIX + id, bob)).content).toBe(
-      "Sending 5 GNOT to your wallet now. It usually arrives within a minute. If it takes longer, check /claim for pending Flicks.",
+      "Sending 5 GNOT to your wallet. Check your balance in a minute. Use /claim to see what’s still waiting.",
     );
     await flush();
   });
@@ -331,28 +336,28 @@ describe("claim, link, help", () => {
 
   it("/help, with the invite link when configured", () => {
     expect(handleHelp().content).toContain("[Built on Gno.land](https://gno.land/)");
-    expect(handleHelp().content).toContain("/flick user amount");
+    expect(handleHelp().content).toContain("type `/flick` and select Flick’s command");
     expect(handleHelp().content).toContain("/request amount");
     const core = { invites: { discord: "https://discord.com/oauth2/authorize?client_id=1", telegram: "" } } as unknown as Parameters<typeof handleHelp>[0];
-    expect(handleHelp(core).content).toContain("Add Flick to your server: https://discord.com/oauth2/authorize?client_id=1");
+    expect(handleHelp(core).content).toContain("Add Flick to your server at https://discord.com/oauth2/authorize?client_id=1");
     expect(handleHelp().content).toContain("`/claim` — see and collect Flicks sent to you.");
     expect(handleHelp().content).not.toContain("/mine"); // no web URL known
     env = makeCore();
-    expect(handleHelp(env.core).content).toContain(`No chat needed: send or request GNOT by link at ${WEB}\nChanged your mind? Cancel a waiting Flick at ${WEB}/mine with the wallet you sent from.`);
-    expect(handleHelp().content).not.toContain("No chat needed");
+    expect(handleHelp(env.core).content).toContain(`Send GNOT by private link or request a payment at ${WEB}\nCancel a waiting payment at ${WEB}/mine with the wallet you sent from.`);
+    expect(handleHelp().content).not.toContain("Send GNOT by private link");
   });
 
   it("/stats and /request", async () => {
     env = makeCore();
     const st = await handleStats(env.core);
-    expect(st.content).toContain("Flick so far: 14.3 GNOT delivered in 19 deliveries. Flicks waiting right now: 1. Chat accounts with a receiving address: ");
+    expect(st.content).toContain("Flick on Gno.land\n\n14.3 GNOT delivered\nPayments delivered · 19\nWaiting to be claimed · 1\nLinked chat accounts · ");
     expect(st.ephemeral).toBe(true);
     const none = await handleRequest(env.core, bob, "5", null);
     expect(none.content).toMatch(/receiving address/);
     env.chain.bindings.set("discord:222", ADDR_BOB);
     const r = await handleRequest(env.core, bob, "5", "pizza");
     expect(r.ephemeral).toBe(true);
-    expect(r.content).toContain("Share this link to ask for **5 GNOT**");
+    expect(r.content).toContain("Your request for **5 GNOT** is ready");
     // Short address in the text; Discord keeps the raw URL line under it.
     expect(r.content).toContain("the GNOT goes to g1z2pl…sjsg.\n" + WEB + "/pay?");
     expect(r.content).not.toContain(ADDR_BOB + ".");
@@ -371,21 +376,21 @@ describe("announcement", () => {
 
   it("has an honest waiting line, a Claim button and an on-chain proof link", () => {
     const r = buildAnnouncement(intent({ memo: "for *lunch* @everyone" }), "http://127.0.0.1:8888/r/test/flick:e/4");
-    expect(r.content).toMatch(/^<@111> flicked \*\*5 GNOT\*\* to <@222>/);
+    expect(r.content).toMatch(/^✉️ <@111> sent \*\*5 GNOT\*\* to <@222>/);
     expect(r.content).toContain("\\*lunch\\*");
     expect(r.content).not.toContain("@everyone");
     expect(r.content).toContain(
-      "\n<@222>, use the Claim button to collect it (free for you). No wallet yet? I’ll show you how to set one up. Until you claim it, the sender can cancel.",
+      "\n<@222>, tap Claim to collect your GNOT for free. Need a wallet? I’ll help you get started.\nThe sender can cancel until you claim.",
     );
     expect(r.content.match(/5 GNOT/g)).toHaveLength(1); // the amount is said once
-    expect(r.content).toContain("\n[On-chain record](<http://127.0.0.1:8888/r/test/flick:e/4>)");
+    expect(r.content).toContain("\n[View on-chain record](<http://127.0.0.1:8888/r/test/flick:e/4>)");
     expect(r.button).toEqual({ label: "Claim", customId: CLAIM_PREFIX + "a".repeat(32) });
     expect(r.mentionUsers).toEqual(["222"]); // the sender is shown but not pinged
     expect(r.ephemeral).toBe(false);
   });
 
   it.each([
-    ["claimed", "Claimed ✓"],
+    ["claimed", "✓ Claimed"],
     ["cancelled", "Cancelled by the sender."],
     ["refunded", "Expired and refunded to the sender."],
   ] as const)("after the fate is known (%s): replaced line, no button", (fate, line) => {
@@ -397,7 +402,7 @@ describe("announcement", () => {
 
   it("says delivered when direct", () => {
     const r = buildAnnouncement(intent({ direct: true, envelopeId: 0 }));
-    expect(r.content).toContain("Delivered to their wallet.");
+    expect(r.content).toContain("✓ Delivered directly to the recipient’s wallet.");
     expect(r.button).toBeUndefined();
   });
 

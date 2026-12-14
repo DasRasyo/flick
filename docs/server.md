@@ -36,11 +36,11 @@ and on Telegram, where the group command only gets a ✍ reaction, or an "Open F
 when the bot can't DM the sender yet) → web `GET /api/intent/:id`, connects Adena,
 `POST /api/intent/:id/sender {address}`, signs `SendToHandle(handle, minFee, 0, id, memo)`
 → bot polls `IntentStatus(sender, id)` every 5 s (15 min max) → checks handle, amount, and
-that a waiting envelope matches or was verifiably claimed → announces "<sender> flicked 5 GNOT to <recipient>"
-(plus the note) and, when it waits, "<recipient>, use the Claim button to collect it (free
-for you). No wallet yet? I’ll show you how to set one up. Until you claim it, the sender can
-cancel." and a Claim button, or "Delivered to their wallet." (direct), and an on-chain proof link (`GNOWEB_URL/r/…/flick:e/<id>` or the
-realm page). A send that lands after the 15-minute TTL is still announced for 24 h.
+that a waiting envelope matches or was verifiably claimed → announces the sender, amount,
+recipient and optional note. A pending payment includes a Claim button and a reminder that
+the sender can cancel before collection. A direct payment shows a delivery confirmation.
+Both include an on-chain record when available (`GNOWEB_URL/r/…/flick:e/<id>` or the realm page).
+A send that lands after the 15-minute TTL is still announced for 24 h.
 
 **Announcement follow-up.** Every minute the bot checks a page of announced waiting
 envelopes (up to 200, a rotating cursor so every one is reached; one failing query skips
@@ -52,9 +52,8 @@ event with `id=<envelope id>` and records that fate once. Nothing is guessed: if
 can't serve the blocks (JSON-RPC error) or no event shows up after a second pass, the
 message says neutrally "No longer waiting." The message is edited
 (Discord message edit, Telegram `editMessageText`, Claim button removed). Recipients the
-bot can reach get one DM when a Flick for them expires within 24 h, and an "N GNOT arrived
-at g1…. Pass it on" DM after a Bind or delivery (Discord: `/flick @friend 1`; Telegram:
-"reply to a friend’s message with /flick 1").
+bot can reach get one reminder DM when a Flick expires within 24 hours. A delivery DM
+shows the amount, shortened wallet address and how to send a new payment.
 
 **Claim / receiving address.** Claim button (recipient only) or `/claim` → if bound:
 simulate `ClaimPending` (fee check) and report the amount only when the candidate payouts give a unique sum. Mixed batches can use a neutral update. The bot gives the
@@ -83,16 +82,25 @@ so the /pay page never reads it as a thousands grouping; tested against the web�
 how to set a receiving address first. `/stats` shows the realm's `Stats()` and the gnoweb
 link.
 
-**Groups and deep links.** Adding the bot posts one intro (Telegram group; Discord system
-channel). Telegram group commands that concern one person (`/claim`, `/link`) answer with an
-"Open Flick" button (`t.me/<bot>?start=claim|link|request|help|flick`); `/flick` and `/request`
-DM the user (usage errors too) and react to the command with ✍, or post a short "I sent you a
-private message" line where reactions are turned off; when the bot can't DM the user yet, the
-group gets an "Open Flick" start button instead (Discord mention form: ✉️ reaction). Other text typed in
-the Telegram private chat gets "I only understand commands. Type /help" (once per user per
-minute). The sender's confirm message is replaced once the send is done, the intent expired, or
-the wallet sent a different amount/recipient (`mismatch`: points to `WEB_URL/mine`; a vanished
-envelope leaves it unchanged). `/help` ends with the web app link (send or request GNOT by link, no chat needed) and how to cancel a waiting Flick on `/mine`.
+**Groups and deep links.** The bot introduces itself when added to a Telegram group
+or a Discord server with a writable system channel. Telegram group `/help` gives a short example.
+The intro asks the sender to choose an amount. Group help gives a worked example. The private guide also offers
+`/flick@FlickBot 5` with the actual bot username for groups with multiple bots.
+Get Started opens the private guide through `t.me/<bot>?start=help` on Telegram. On Discord, Get Started and `/help` both show the guide only to the person requesting it. Both platforms show
+Explore Flick when `WEB_URL` uses HTTPS. Private help covers commands, payment links,
+cancellation and optional invitations.
+
+In Telegram groups, `/claim` and `/link` open the private chat. The bot sends confirmation
+and request links privately and acknowledges the command with a reaction or a short reply.
+If the user needs to start the bot first, Open Flick leads to the private chat. Free text
+there prompts the user to try `/help` at most once per minute. A sender’s confirmation
+prompt changes after sending, expiry or a mismatch. A mismatch points to `WEB_URL/mine`.
+
+**Operator notifications.** Only the account configured in `BIND_ALERT_TO` receives
+linking alerts. Each includes the network, UTC time and a suggested next step.
+An unavailable balance is shown as unknown. The API distinguishes a failed signer status
+request from a response reporting that the wallet or its balance could not be verified.
+Extra verification notices are independent of linking pauses.
 
 **Language.** All commands, announcements and private replies use English. Notes retain their original text. For amount formatting, see [decision 24](decisions.md).
 

@@ -202,6 +202,39 @@ describe("isolated signing and budget", () => {
     expect(dm.mock.calls[2]![0]).toContain("resumed");
   });
 
+  it("distinguishes an unreachable signer from an unknown balance without forwarding errors or addresses", async () => {
+    const { db, now, signer, setBalance } = setup();
+    const dm = vi.fn(async (_text: string) => true);
+    const monitor = new LinkMonitor(db, signer, silentLogger, dm, "onyx-1", now);
+    vi.spyOn(signer, "status").mockRejectedValueOnce(new Error("private diagnostic"));
+    await monitor.poll();
+    const outage = dm.mock.calls[0]![0];
+    expect(outage).toContain("New account linking paused");
+    expect(outage).toMatch(/Flick · onyx-1 · \d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC/);
+    expect(outage).toContain("couldn’t get a status response");
+    expect(outage).toContain("Attester balance unavailable");
+    expect(outage).toContain("Check the signer container");
+    expect(outage).not.toContain("private diagnostic");
+    await monitor.poll();
+    expect(dm.mock.calls[1]![0]).toContain("Attester balance · 10 GNOT");
+    expect(dm.mock.calls[1]![0]).toContain("No action needed");
+    vi.mocked(signer.status).mockResolvedValueOnce({ state: "unavailable", address: ADDR_BOB, balance: null });
+    await monitor.poll();
+    expect(dm.mock.calls[2]![0]).toContain("wallet setup and RPC");
+    setBalance(123_456n);
+    await monitor.poll();
+    expect(dm.mock.calls[3]![0]).toContain("below the reserve");
+    expect(dm.mock.calls[3]![0]).toContain("0.123456 GNOT");
+    vi.mocked(signer.status).mockResolvedValueOnce({ state: "not_configured", address: null, balance: null });
+    await monitor.poll();
+    expect(dm.mock.calls[4]![0]).toContain("Turnstile");
+    for (const [message] of dm.mock.calls) {
+      expect(message).not.toContain(ADDR_BOB);
+      expect(message).not.toContain(input.handle);
+      expect(message.length).toBeLessThan(500);
+    }
+  });
+
   it("enforces one operation on a fixed network with no concurrent spends", async () => {
     const { signer, tx, setBalance } = setup();
     tx.onSend = () => setBalance(7_000_000n);
@@ -219,11 +252,13 @@ describe("isolated signing and budget", () => {
 
   it("limits traffic notifications independently from budget alarms", async () => {
     const { db, signer, clock, now } = setup();
-    const dm = vi.fn(async () => true);
+    const dm = vi.fn(async (_text: string) => true);
     const monitor = new LinkMonitor(db, signer, silentLogger, dm, "dev", now);
     monitor.trafficNotice();
     monitor.trafficNotice();
     expect(dm).toHaveBeenCalledTimes(1);
+    expect(dm.mock.calls[0]![0]).toContain("Extra verification requested");
+    expect(dm.mock.calls[0]![0]).toContain("does not pause linking");
     clock.t += 10 * min;
     monitor.trafficNotice();
     expect(dm).toHaveBeenCalledTimes(2);

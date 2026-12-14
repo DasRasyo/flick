@@ -1,7 +1,7 @@
 // Telegram command logic, independent of grammY so it can be tested with
 // plain objects. index.ts turns the returned TgReply into Bot API calls.
 // Handles are `telegram:<numeric user id>`. All text is HTML: every
-// user-controlled string and every template goes through escapeHtml.
+// user-controlled string goes through escapeHtml.
 //
 // Group etiquette: whatever can go to the user privately does (confirm
 // links, errors, payment links); the group then only gets a reaction on the
@@ -111,7 +111,7 @@ export interface Deps {
 function confirmReply(core: BotCore, intent: Intent): TgReply {
   const params = { amount: b(gnot(intent.amount)), name: b(intent.recipientName), note: intent.memo, timeLeft: core.confirmationTimeLeft(intent) };
   return {
-    html: h(intent.memo ? "confirm.promptNote" : "confirm.prompt", params) + " " + h("confirm.adenaTelegram"),
+    html: h(intent.memo ? "confirm.promptNote" : "confirm.prompt", params) + "\n" + h("confirm.adenaTelegram"),
     buttons: [{ text: t("confirm.button"), url: core.confirmUrl(intent.id) }],
     intentId: intent.id,
   };
@@ -202,7 +202,7 @@ function claimReply(o: ClaimOutcome): TgReply {
 }
 
 /** `/start [payload]` in a private chat. */
-export async function handleStart(core: BotCore, from: PlatformUser, payload: string): Promise<TgReply[]> {
+export async function handleStart(core: BotCore, from: PlatformUser, payload: string, botUsername = ""): Promise<TgReply[]> {
   if (payload.startsWith(AMOUNT_PREFIX)) return [await handleAmountChoice(core, from, payload)];
   switch (payload) {
     case START_CONFIRM: {
@@ -216,8 +216,9 @@ export async function handleStart(core: BotCore, from: PlatformUser, payload: st
       return [claimReply(await core.linkFor("telegram", from.id))];
     case START_REQUEST:
       return [{ html: h("request.usage") }];
+    case START_HELP:
     default:
-      return [handleHelp(core)];
+      return [handleHelp(core, botUsername)];
   }
 }
 
@@ -250,13 +251,19 @@ function privateOnly(botUsername: string, payload: string): TgReply {
   };
 }
 
-/** `/help`: the full guide in private; a two-line pointer in groups. */
+function groupMessage(key: "welcome.telegram" | "help.group", botUsername: string, web: string): TgReply {
+  const buttons: TgButton[] = [];
+  if (botUsername) buttons.push({ text: t("welcome.guide"), url: deepLink(botUsername, START_HELP) });
+  if (web.startsWith("https://")) buttons.push({ text: t("welcome.web"), url: web });
+  return { html: t(key), ...(buttons.length ? { buttons } : {}) };
+}
+
+/** `/help`: the full guide in private, a quick example in groups. */
 export function handleHelp(core: BotCore | null = null, botUsername = "", isPrivate = true): TgReply {
-  if (!isPrivate && botUsername) {
-    return { html: h("help.groupShort"), buttons: [{ text: t("tg.openFlick"), url: deepLink(botUsername, START_HELP) }] };
-  }
-  let html = t("help.telegram"); // trusted HTML template
-  if (core?.webUrl) html += "\n" + h("help.web", { web: core.webUrl }) + "\n" + h("help.cancel", { web: core.webUrl });
+  if (!isPrivate) return groupMessage("help.group", botUsername, core?.webUrl ?? "");
+  let html = t("help.telegram") + "\n\n" + h("help.waiting");
+  if (core?.webUrl) html += "\n\n" + h("help.web", { web: core.webUrl }) + "\n" + h("help.cancel", { web: core.webUrl });
+  if (botUsername) html += "\n\n" + render("help.telegramFallback", { bot: botUsername }, escapeHtml);
   const invite = core?.invites.telegram || (botUsername ? `https://t.me/${botUsername}?startgroup=flick` : "");
   if (invite) html += "\n\n" + h("help.inviteTelegram", { url: invite });
   return { html };
@@ -274,11 +281,11 @@ export function handlePrivateText(text: string, chatType: string): TgReply | nul
 }
 
 /** The one intro when the bot is added to a group, or null for any other membership change. */
-export function welcomeOnJoin(oldStatus: string, newStatus: string, chatType: string): TgReply | null {
+export function welcomeOnJoin(oldStatus: string, newStatus: string, chatType: string, botUsername = "", web = ""): TgReply | null {
   if (chatType !== "group" && chatType !== "supergroup") return null;
   const wasOut = oldStatus === "left" || oldStatus === "kicked";
   const isIn = newStatus === "member" || newStatus === "administrator";
-  return wasOut && isIn ? { html: h("welcome.telegram") } : null;
+  return wasOut && isIn ? groupMessage("welcome.telegram", botUsername, web) : null;
 }
 
 /** `/stats` */
@@ -372,7 +379,7 @@ export function buildAnnouncement(intent: Intent, proofUrl = "", fate?: Fate | n
   const sender = new Raw(mention(intent.senderId, intent.senderName));
   const recipient = new Raw(mention(intent.recipientId, intent.recipientName));
   let html = h("ann.sent", { sender, amount: b(gnot(amount)), recipient });
-  if (intent.memo) html += `: “${escapeHtml(intent.memo)}”`;
+  if (intent.memo) html += `\n“${escapeHtml(intent.memo)}”`;
   const proof = proofUrl ? `\n<a href="${escapeHtml(proofUrl)}">${h("ann.proof")}</a>` : "";
   if (intent.direct) return { html: html + "\n" + h("ann.direct") + proof };
   if (fate && fate !== "open") return { html: html + "\n" + h(FATE_KEY[fate]) + proof };

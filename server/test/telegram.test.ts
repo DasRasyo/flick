@@ -190,12 +190,12 @@ describe("group /flick", () => {
     const r = await handleGroupFlick(env.core, group("/flick 5", { ...bob, ...patch }), d);
     expect(r?.react).toBe(DM_REACTION);
     expect(sent).toHaveLength(1);
-    expect(sent[0]![1].html).toMatch(/^I can’t send GNOT to the author of that message/);
+    expect(sent[0]![1].html).toMatch(/^Reply to a person’s message/);
     expect(env.store.listPending()).toHaveLength(0);
     // Bot not started: answered in the group instead.
     const g = await handleGroupFlick(env.core, group("/flick 5", { ...bob, ...patch }), deps(false).d);
     expect(g?.react).toBeUndefined();
-    expect(g?.html).toMatch(/^I can’t send GNOT to the author of that message/);
+    expect(g?.html).toMatch(/^Reply to a person’s message/);
   });
 
   it("refuses a /flick posted as an anonymous admin or channel", async () => {
@@ -210,7 +210,7 @@ describe("group /flick", () => {
     const { d, sent } = deps();
     await handleGroupFlick(env.core, group("/flick 5 tea"), d);
     expect(sent[0]![1].html).toBe(
-      "Send <b>5 GNOT</b> to <b>Bob</b> with the note “tea”? Confirm in your wallet within 15 minutes. Adena runs on a computer: open this chat in Telegram Desktop or web.telegram.org and click the button there. No Adena yet? adena.app",
+      "Send <b>5 GNOT</b> to <b>Bob</b>?\n“tea”\n\nConfirm in your wallet within 15 minutes.\nOpen this chat in Telegram Desktop or at web.telegram.org on a computer with Adena. Get the extension at adena.app.",
     );
     expect(sent[0]![1].buttons![0]!.text).toBe("Confirm in wallet");
   });
@@ -268,7 +268,7 @@ describe("Claim callback", () => {
     const id = await intentId();
     const a = await handleClaimCallback(env.core, CLAIM_PREFIX + id, bob, deps(false).d);
     expect(a).toEqual({
-      text: "Open a private chat with @FlickBot and press Start. I’ll send your link there.",
+      text: "Open @FlickBot in a private chat and press Start to get your link.",
       showAlert: false,
       url: `https://t.me/FlickBot?start=${START_CLAIM}`,
     });
@@ -284,7 +284,7 @@ describe("Claim callback", () => {
     env.chain.envelopes.set(1, envelope({ id: 1, kind: "handle", key: "telegram:222", amount: 5_000_000 }));
     const { d, sent } = deps();
     const a = await handleClaimCallback(env.core, CLAIM_PREFIX + id, bob, d);
-    expect(a).toEqual({ text: "Sending 5 GNOT to your wallet now. It usually arrives within a minute. If it takes longer, check /claim for pending Flicks.", showAlert: false });
+    expect(a).toEqual({ text: "Sending 5 GNOT to your wallet. Check your balance in a minute. Use /claim to see what’s still waiting.", showAlert: false });
     expect(sent[0]![1].html).toContain("daily limit");
     await flush();
   });
@@ -295,7 +295,7 @@ describe("Claim callback", () => {
     env.chain.bindings.set("telegram:222", ADDR_BOB);
     env.chain.envelopes.set(1, envelope({ id: 1, kind: "handle", key: "telegram:222", amount: 5_000_000 }));
     const a = await handleClaimCallback(env.core, CLAIM_PREFIX + id, bob, deps().d);
-    expect(a).toEqual({ text: "Sending 5 GNOT to your wallet now. It usually arrives within a minute. If it takes longer, check /claim for pending Flicks.", showAlert: false });
+    expect(a).toEqual({ text: "Sending 5 GNOT to your wallet. Check your balance in a minute. Use /claim to see what’s still waiting.", showAlert: false });
     await flush();
   });
 });
@@ -311,7 +311,7 @@ describe("private commands", () => {
     expect((await handleStart(env.core, bob, "claim"))[0]!.buttons?.[0]?.url).toContain("/link#t=");
     expect((await handleStart(env.core, bob, ""))[0]!.html).toContain("/claim");
     expect((await handleStart(env.core, bob, START_HELP))[0]!.html).toContain("/claim");
-    expect((await handleStart(env.core, bob, START_REQUEST))[0]!.html).toBe("Write it like /request 5 lunch.");
+    expect((await handleStart(env.core, bob, START_REQUEST))[0]!.html).toBe("To request 5 GNOT for lunch, send /request 5 lunch.");
   });
 
   it("/start link after a group /link: the change-address page for a bound user (not “nothing waiting”)", async () => {
@@ -330,7 +330,7 @@ describe("private commands", () => {
     env.chain.bindings.set("telegram:222", ADDR_BOB);
     const r = await handleLink(env.core, bob, true, "FlickBot");
     expect(r.html).toBe(
-      "Flicks sent to you go to g1z2pl…sjsg. To switch to another address, use the Change address button and connect the wallet that holds g1z2pl…sjsg.",
+      "Your Flicks go to g1z2pl…sjsg.\n\nTo change it, select Change address and connect your current wallet.",
     );
     expect(r.buttons).toEqual([{ text: "Change address", url: `${WEB}/link#rebind=telegram%3A222` }]);
   });
@@ -338,13 +338,24 @@ describe("private commands", () => {
   it("/help in a group is short, with a button to the full guide in private", () => {
     env = makeCore();
     const g = handleHelp(env.core, "FlickBot", false);
-    expect(g.html).toBe("Reply to someone’s message with /flick 5 thanks to send them GNOT. Full guide in private: tap Open Flick.");
-    expect(g.buttons).toEqual([{ text: "Open Flick", url: `https://t.me/FlickBot?start=${START_HELP}` }]);
+    const intro = welcomeOnJoin("left", "member", "group", "FlickBot", WEB)!;
+    expect(g.html).not.toBe(intro.html);
+    expect(intro.html).toContain("<code>/flick</code> followed by the amount");
+    expect(intro.html).not.toContain("@FlickBot");
+    const guide = handleHelp(env.core, "FlickBot").html;
+    expect(guide).toContain("For example, <code>/flick 5</code> or <code>/flick 12.5 Thanks!</code>");
+    expect(guide).toContain("<code>/flick@FlickBot 5</code>");
+    expect(guide.indexOf("/flick 5")).toBeLessThan(guide.indexOf("/flick@FlickBot"));
+    expect(handleHelp(env.core).html).not.toContain("/flick@");
+    expect(g.html).toContain("/stats");
+    expect(g.buttons).toEqual(intro.buttons);
+    expect(g.html).not.toContain("/mine");
+    expect(g.buttons).toEqual([{ text: "Get Started", url: `https://t.me/FlickBot?start=${START_HELP}` }, { text: "Explore Flick", url: WEB }]);
   });
 
   it("plain text in the private chat points to /help; groups, commands and empty text are ignored", () => {
-    expect(handlePrivateText("hello", "private")).toEqual({ html: "I only understand commands. Type /help to see them." });
-    expect(handlePrivateText("hello", "private")?.html).toBe("I only understand commands. Type /help to see them.");
+    expect(handlePrivateText("hello", "private")).toEqual({ html: "Try /help for a quick guide to sending and receiving GNOT." });
+    expect(handlePrivateText("hello", "private")?.html).toBe("Try /help for a quick guide to sending and receiving GNOT.");
     expect(handlePrivateText("hello", "group")).toBeNull();
     expect(handlePrivateText("hello", "supergroup")).toBeNull();
     expect(handlePrivateText("/unknown", "private")).toBeNull();
@@ -352,46 +363,50 @@ describe("private commands", () => {
   });
 
   it("welcome only when the bot is added to a group", () => {
-    expect(welcomeOnJoin("left", "member", "supergroup")?.html).toMatch(/^Hi, I’m Flick\. To send someone GNOT, reply to their message with \/flick 5 thanks\./);
+    const intro = welcomeOnJoin("left", "member", "supergroup")!;
+    expect(intro.html).toContain("<b>Hey, I’m Flick!</b>");
+    expect(intro.html).toContain("<code>/flick</code> followed by the amount");
+    expect(intro.html).toContain("Adena on a computer. I never hold your keys.");
+    expect(intro.buttons).toBeUndefined();
     expect(welcomeOnJoin("kicked", "administrator", "group")?.html).toContain("Flick");
-    expect(welcomeOnJoin("left", "member", "group")?.html).toContain("I never hold your keys. They don’t need a wallet yet");
+    expect(welcomeOnJoin("left", "member", "group")?.html).toContain("<b>Your friend doesn’t even need a wallet yet.</b>");
     expect(welcomeOnJoin("member", "administrator", "group")).toBeNull(); // promoted, not added
     expect(welcomeOnJoin("member", "left", "group")).toBeNull();
     expect(welcomeOnJoin("left", "member", "private")).toBeNull();
     expect(welcomeOnJoin("left", "member", "channel")).toBeNull();
   });
 
-  it("the confirm DM becomes “Sent ✓” or “expired”", () => {
+  it("the confirm DM becomes “✓ Sent” or “expired”", () => {
     const i = { recipientName: "Bob <i>", amount: 2_500_000, chainAmount: 2_500_000 } as Intent;
-    expect(confirmClosed(i, "done")).toEqual({ html: "Sent ✓ <b>2.5 GNOT</b> to <b>Bob &lt;i&gt;</b>." });
-    expect(confirmClosed(i, "expired")).toEqual({ html: "This confirm link has expired. To send again, reply to the recipient’s message in the group with /flick." });
+    expect(confirmClosed(i, "done")).toEqual({ html: "✓ Sent <b>2.5 GNOT</b> to <b>Bob &lt;i&gt;</b>." });
+    expect(confirmClosed(i, "expired")).toEqual({ html: "This confirmation expired. Check your wallet first. To try again, reply to the recipient’s message with /flick." });
     expect(confirmClosed(i, "mismatch", WEB)).toEqual({
-      html: `Your wallet sent a different amount or recipient than this request, so I didn’t announce it in the chat. Check My Flicks: ${WEB}/mine`,
+      html: `The amount or recipient in your wallet transaction differs from this request. Flick skipped the chat announcement. Check your payment before trying again at ${WEB}/mine`,
     });
   });
 
   it("/help with an add-to-group link; /stats; /request in a group goes to DM", async () => {
     env = makeCore();
-    expect(handleHelp(env.core, "FlickBot").html).toContain("Add Flick to your group: https://t.me/FlickBot?startgroup=flick");
+    expect(handleHelp(env.core, "FlickBot").html).toContain("Add Flick to your group at https://t.me/FlickBot?startgroup=flick");
     expect(handleHelp(env.core, "FlickBot").html).toContain('<a href="https://gno.land/">Built on Gno.land</a>');
-    expect((await handleStats(env.core)).html).toContain("Flick so far: 14.3 GNOT delivered in 19 deliveries.");
-    expect(handleHelp(env.core, "FlickBot").html).toContain(`No chat needed: send or request GNOT by link at ${WEB}\nChanged your mind?`);
+    expect((await handleStats(env.core)).html).toContain("Flick on Gno.land\n\n14.3 GNOT delivered\nPayments delivered · 19");
+    expect(handleHelp(env.core, "FlickBot").html).toContain(`Send GNOT by private link or request a payment at ${WEB}\nCancel a waiting payment`);
     env.chain.bindings.set("telegram:222", ADDR_BOB);
     const { d, sent } = deps();
     const g = await handleRequest(env.core, bob, "/request@FlickBot 3 pizza <b>", false, d);
     expect(g).toEqual({ html: "I sent you the payment link in a private message.", react: DM_REACTION });
-    expect(sent[0]![1].html).toContain("Share this link to ask for <b>3 GNOT</b>");
+    expect(sent[0]![1].html).toContain("Your request for <b>3 GNOT</b> is ready");
     // Short address, no raw URL line: the button carries the link (escaped note included).
-    expect(sent[0]![1].html).toBe("Share this link to ask for <b>3 GNOT</b>. Anyone with Adena can pay it; the GNOT goes to g1z2pl…sjsg.");
+    expect(sent[0]![1].html).toBe("Your request for <b>3 GNOT</b> is ready.\n\nShare the link to get paid. Once the payer confirms in Adena, the GNOT goes to g1z2pl…sjsg.");
     expect(sent[0]![1].buttons?.[0]?.url).toContain("note=pizza+%3Cb%3E");
     expect(handleHelp(env.core, "FlickBot").html).toContain(
       `/claim — see and collect Flicks sent to you.`,
     );
     expect(handleHelp(env.core, "FlickBot").html).toContain(
-      `Changed your mind? Cancel a waiting Flick at ${WEB}/mine with the wallet you sent from.`,
+      `Cancel a waiting payment at ${WEB}/mine with the wallet you sent from.`,
     );
     const priv = await handleRequest(env.core, bob, "/request", true, d);
-    expect(priv.html).toBe("Write it like /request 5 lunch.");
+    expect(priv.html).toBe("To request 5 GNOT for lunch, send /request 5 lunch.");
   });
 
   it("/request in a group: an error is answered as such, never “I sent you the link”", async () => {
@@ -419,12 +434,12 @@ describe("announcement", () => {
   });
   it("mentions both users, escapes HTML and adds a Claim callback button", () => {
     const r = buildAnnouncement(intent({ recipientName: "Bob <i>" }), "https://gno.land/r/x/flick:e/3");
-    expect(r.html).toContain('<a href="tg://user?id=111">Alice &lt;script&gt;</a> flicked <b>0.25 GNOT</b> to <a href="tg://user?id=222">Bob &lt;i&gt;</a>');
+    expect(r.html).toContain('<a href="tg://user?id=111">Alice &lt;script&gt;</a> sent <b>0.25 GNOT</b> to <a href="tg://user?id=222">Bob &lt;i&gt;</a>');
     expect(r.html).toContain("a &amp; b");
     expect(r.html).toContain(
-      "\nBob &lt;i&gt;, use the Claim button to collect it (free for you). No wallet yet? I’ll show you how to set one up. Until you claim it, the sender can cancel.",
+      "\nBob &lt;i&gt;, tap Claim to collect your GNOT for free. Need a wallet? I’ll help you get started.\nThe sender can cancel until you claim.",
     );
-    expect(r.html).toContain('\n<a href="https://gno.land/r/x/flick:e/3">On-chain record</a>');
+    expect(r.html).toContain('\n<a href="https://gno.land/r/x/flick:e/3">View on-chain record</a>');
     expect(r.buttons).toEqual([{ text: "Claim", callbackData: CLAIM_PREFIX + "b".repeat(32) }]);
     expect(Buffer.byteLength(r.buttons![0]!.callbackData!)).toBeLessThanOrEqual(64);
   });
@@ -437,7 +452,7 @@ describe("announcement", () => {
 
   it("direct delivery has no button", () => {
     const r = buildAnnouncement(intent({ direct: true, envelopeId: 0 }));
-    expect(r.html).toContain("Delivered to their wallet.");
+    expect(r.html).toContain("✓ Delivered directly to the recipient’s wallet.");
     expect(r.buttons).toBeUndefined();
   });
   it("escapeHtml", () => {

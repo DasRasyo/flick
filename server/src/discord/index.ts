@@ -26,6 +26,7 @@ import {
   buildAnnouncement,
   buildWelcome,
   CLAIM_PREFIX,
+  HELP_BUTTON,
   confirmClosed,
   handleClaim,
   handleClaimButton,
@@ -41,13 +42,13 @@ import {
 
 function components(r: Reply) {
   const row = new ActionRowBuilder<ButtonBuilder>();
+  if (r.button) {
+    row.addComponents(new ButtonBuilder().setStyle(ButtonStyle.Primary).setLabel(r.button.label).setCustomId(r.button.customId));
+  }
   if (r.link) row.addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(r.link.label).setURL(r.link.url));
   if (r.link2) row.addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(r.link2.label).setURL(r.link2.url));
   for (const choice of r.choices ?? []) {
     row.addComponents(new ButtonBuilder().setStyle(ButtonStyle.Secondary).setLabel(choice.label).setCustomId(choice.data));
-  }
-  if (r.button) {
-    row.addComponents(new ButtonBuilder().setStyle(ButtonStyle.Primary).setLabel(r.button.label).setCustomId(r.button.customId));
   }
   return row.components.length ? [row] : [];
 }
@@ -131,7 +132,7 @@ export async function startDiscord(core: BotCore, token: string, log: Logger): P
     const ch = g.systemChannel;
     const me = g.members.me;
     if (!ch || !me || !ch.permissionsFor(me).has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages])) return;
-    await ch.send(toPayload(buildWelcome()));
+    await ch.send(toPayload(buildWelcome(core.webUrl)));
   };
 
   const onCommand = async (i: ChatInputCommandInteraction) => {
@@ -164,6 +165,7 @@ export async function startDiscord(core: BotCore, token: string, log: Logger): P
       case "stats":
         reply = await handleStats(core);
         break;
+      case "help":
       default:
         reply = handleHelp(core);
     }
@@ -172,6 +174,10 @@ export async function startDiscord(core: BotCore, token: string, log: Logger): P
   };
 
   const onButton = async (i: ButtonInteraction) => {
+    if (i.customId === HELP_BUTTON) {
+      await i.reply({ ...toPayload(handleHelp(core)), flags: MessageFlags.Ephemeral });
+      return;
+    }
     if (i.customId.startsWith(AMOUNT_PREFIX)) {
       await i.deferUpdate();
       const result = await handleAmountChoice(core, i.customId, userOf(i.user));
