@@ -28,6 +28,10 @@ RUN npm run build && npm prune --omit=dev
 
 # ---- runtime ------------------------------------------------------------------
 FROM node:22-bookworm-slim
+# gnokey uses the system trust store for HTTPS RPC calls.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=8787 \
@@ -41,6 +45,7 @@ COPY THIRD_PARTY_NOTICES.txt /app/THIRD_PARTY_NOTICES.txt
 COPY package.json ./
 RUN mkdir -p /data /run/flick && chown node:node /data /run/flick && chmod 700 /data /run/flick
 USER node
+RUN test -s /etc/ssl/certs/ca-certificates.crt && test -r /etc/ssl/certs/ca-certificates.crt
 VOLUME ["/data"]
 EXPOSE 8787
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
