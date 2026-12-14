@@ -45,8 +45,11 @@ function components(r: Reply) {
   if (r.button) {
     row.addComponents(new ButtonBuilder().setStyle(ButtonStyle.Primary).setLabel(r.button.label).setCustomId(r.button.customId));
   }
-  if (r.link) row.addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(r.link.label).setURL(r.link.url));
-  if (r.link2) row.addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(r.link2.label).setURL(r.link2.url));
+  for (const link of r.links ?? (r.link ? [r.link] : [])) {
+    const button = new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(link.label).setURL(link.url);
+    if (link.emoji) button.setEmoji(link.emoji);
+    row.addComponents(button);
+  }
   for (const choice of r.choices ?? []) {
     row.addComponents(new ButtonBuilder().setStyle(ButtonStyle.Secondary).setLabel(choice.label).setCustomId(choice.data));
   }
@@ -72,6 +75,25 @@ function memberName(m: unknown): string | null {
 
 export async function startDiscord(core: BotCore, token: string, log: Logger): Promise<{ announcer: Announcer; stop(): Promise<void> }> {
   const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages] });
+
+  // Only for the bot’s ephemeral responses. Interaction webhooks expire after 15 minutes.
+  const briefMs = 60_000;
+  const guideMs = 120_000;
+  const timers = new Set<NodeJS.Timeout>();
+  let stopped = false;
+  function dismissLater(delay: number, remove: () => Promise<unknown>) {
+    if (stopped) return;
+    const timer = setTimeout(async () => {
+      timers.delete(timer);
+      try {
+        await remove();
+      } catch {
+        // Already dismissed or webhook expired. Never log the interaction URL.
+        log.debug("discord ephemeral cleanup skipped");
+      }
+    }, delay);
+    timers.add(timer.unref());
+  }
 
   const announcer: Announcer = {
     async announce(intent: Intent) {
@@ -104,10 +126,12 @@ export async function startDiscord(core: BotCore, token: string, log: Logger): P
       const [kind, a, b] = m ? [m[1], m[2], m[3]] : [];
       if (kind === "i" && a && b) {
         // The /flick reply: edited through the interaction webhook (valid 15 minutes).
-        await client.rest.patch(Routes.webhookMessage(a, b, "@original"), {
+        const route = Routes.webhookMessage(a, b, "@original");
+        await client.rest.patch(route, {
           body: { content: payload.content, components: [], allowed_mentions: { parse: [] } },
           auth: false,
         });
+        if (state === "done") dismissLater(briefMs, () => client.rest.delete(route, { auth: false }));
       } else if (kind === "d" && a && b) {
         // The confirm DM of the @mention form.
         const ch = await client.channels.fetch(a);
@@ -169,20 +193,26 @@ export async function startDiscord(core: BotCore, token: string, log: Logger): P
       default:
         reply = handleHelp(core);
     }
-    await i.editReply(toPayload(reply));
+    const payload = toPayload(reply);
+    await i.editReply({ ...payload, flags: MessageFlags.SuppressEmbeds });
+    // Preserve payment, address and amount buttons for their full usable lifetime.
+    if (i.commandName === "help") dismissLater(guideMs, () => i.deleteReply());
+    else if (i.commandName === "stats" || !payload.components.length) dismissLater(briefMs, () => i.deleteReply());
     if (reply.intentId) core.setConfirmRef(reply.intentId, `i:${i.applicationId}:${i.token}`);
   };
 
   const onButton = async (i: ButtonInteraction) => {
     if (i.customId === HELP_BUTTON) {
-      await i.reply({ ...toPayload(handleHelp(core)), flags: MessageFlags.Ephemeral });
+      await i.reply({ ...toPayload(handleHelp(core)), flags: MessageFlags.Ephemeral | MessageFlags.SuppressEmbeds });
+      dismissLater(guideMs, () => i.deleteReply());
       return;
     }
     if (i.customId.startsWith(AMOUNT_PREFIX)) {
       await i.deferUpdate();
       const result = await handleAmountChoice(core, i.customId, userOf(i.user));
       if (!result.link) {
-        await i.followUp({ ...toPayload(result), flags: MessageFlags.Ephemeral });
+        const followup = await i.followUp({ ...toPayload(result), flags: MessageFlags.Ephemeral });
+        if (!result.choices?.length) dismissLater(briefMs, () => i.deleteReply(followup.id));
         return;
       }
       await i.editReply(toPayload(result));
@@ -193,7 +223,9 @@ export async function startDiscord(core: BotCore, token: string, log: Logger): P
     if (!i.customId.startsWith(CLAIM_PREFIX)) return;
     await i.deferReply({ flags: MessageFlags.Ephemeral });
     const reply = await handleClaimButton(core, i.customId, userOf(i.user, memberName(i.member)));
-    await i.editReply(toPayload(reply));
+    const payload = toPayload(reply);
+    await i.editReply({ ...payload, flags: MessageFlags.SuppressEmbeds });
+    if (!payload.components.length) dismissLater(briefMs, () => i.deleteReply());
   };
 
   const onMessage = async (m: Message) => {
@@ -258,6 +290,9 @@ export async function startDiscord(core: BotCore, token: string, log: Logger): P
   return {
     announcer,
     async stop() {
+      stopped = true;
+      for (const timer of timers) clearTimeout(timer);
+      timers.clear();
       await client.destroy();
     },
   };

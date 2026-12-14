@@ -11,12 +11,18 @@ import type { Fate, Intent } from "../bot/store.js";
 import { claimText, gnot, shortAddress, statsText } from "../bot/text.js";
 import { rejoinGroupedAmount } from "../util/amount.js";
 
+interface LinkButton {
+  label: string;
+  url: string;
+  emoji?: string;
+}
+
 export interface Reply {
   content: string;
   ephemeral: boolean;
   /** URL buttons. */
-  link?: { label: string; url: string };
-  link2?: { label: string; url: string };
+  link?: LinkButton;
+  links?: LinkButton[];
   /** An interaction button (custom id). */
   button?: { label: string; customId: string };
   choices?: AmountOption[];
@@ -210,17 +216,25 @@ export async function handleLink(core: BotCore, user: PlatformUser): Promise<Rep
 
 export function handleHelp(core: BotCore | null = null): Reply {
   let s = t("help.discord") + "\n\n" + t("help.waiting");
-  if (core?.webUrl) s += "\n\n" + t("help.web", { web: core.webUrl }) + "\n" + t("help.cancel", { web: core.webUrl });
+  const links: LinkButton[] = [];
+  if (core?.webUrl?.startsWith("https://")) {
+    s += "\n\n" + t("dc.helpWeb");
+    links.push(
+      { label: t("welcome.web"), url: core.webUrl, emoji: "🌐" },
+      { label: t("dc.mine"), url: core.webUrl + "/mine", emoji: "📬" },
+    );
+  }
   const invite = core?.invites.discord;
-  if (invite) s += "\n\n" + t("help.inviteDiscord", { url: invite });
-  return eph(s);
+  if (invite?.startsWith("https://")) links.push({ label: t("dc.invite"), url: invite, emoji: "➕" });
+  return eph(s, { links });
 }
 
 /** `/stats` */
 export async function handleStats(core: BotCore): Promise<Reply> {
   try {
     const { stats, url } = await core.stats();
-    return eph(statsText(stats, url));
+    const link = url ? { label: t("dc.activity"), url, emoji: "🔍" } : undefined;
+    return eph(statsText(stats, ""), { link });
   } catch {
     return eph(t("err.chainDown"));
   }

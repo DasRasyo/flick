@@ -90,6 +90,16 @@ Get Started opens the private guide through `t.me/<bot>?start=help` on Telegram.
 Explore Flick when `WEB_URL` uses HTTPS. Private help covers commands, payment links,
 cancellation and optional invitations.
 
+Discord shows Explore Flick, My Flicks and the optional Add to Server button in the
+private guide. The activity button in `/stats` opens the on-chain record when available.
+Flick requests deletion of the private guide after two minutes and of `/stats` and
+simple notices after one minute. A sender's private `/flick` confirmation stays available
+while the payment is pending. The one-minute timer starts when the bot displays success.
+The bot preserves amount choices, payment and address links, mismatch and expiry warnings,
+DMs and channel announcements. These timers run in memory. An API restart or the end of
+[Discord's 15-minute interaction window](https://docs.discord.com/developers/interactions/receiving-and-responding)
+can prevent cleanup. You can always select Dismiss message on an ephemeral response.
+
 In Telegram groups, `/claim` and `/link` open the private chat. The bot sends confirmation
 and request links privately and acknowledges the command with a reaction or a short reply.
 If the user needs to start the bot first, Open Flick leads to the private chat. Free text

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Client, Events, MessageFlags, type Interaction } from "discord.js";
+import { Client, Events, MessageFlags, Routes, type Interaction } from "discord.js";
 import { Bot, type Transformer } from "grammy";
 import { startDiscord, toPayload } from "../src/discord/index.js";
-import { buildWelcome } from "../src/discord/handlers.js";
+import { buildWelcome, CLAIM_PREFIX, HELP_BUTTON } from "../src/discord/handlers.js";
 import { startTelegram } from "../src/telegram/index.js";
 import { silentLogger } from "../src/log.js";
 import { makeCore, WEB } from "./helpers.js";
@@ -15,59 +15,148 @@ function checkGuide(content: string) {
   }
   expect(content).toContain("No wallet needed");
   expect(content).toContain("Adena");
-  expect(content).toContain(WEB + "/mine");
   expect(content).not.toMatch(/#i=|#t=|\{\w+\}/);
 }
 
 describe("bot walkthroughs", () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
 
-  it("Discord routes Get Started and /help to the same private guide and responds to all six commands", async () => {
-    const { core, store, chain, tx } = makeCore();
+  async function offlineDiscord() {
+    const env = makeCore();
     let client!: Client;
     vi.spyOn(Client.prototype, "login").mockImplementation(async function (this: Client) {
       client = this;
       return "offline";
     });
-    const adapter = await startDiscord(core, "offline", silentLogger);
+    const adapter = await startDiscord(env.core, "offline", silentLogger);
+    vi.useFakeTimers();
+    async function send(commandName: string, customId?: string, amount = "5") {
+      const deleteReply = vi.fn(async () => {});
+      const deferReply = vi.fn();
+      const editReply = vi.fn(async (_payload: ReturnType<typeof toPayload>) => {});
+      client.emit(Events.InteractionCreate, {
+        isChatInputCommand: () => !customId, isButton: () => !!customId, customId, commandName,
+        applicationId: "777", token: "offline", guildId: "1", channelId: "2",
+        user: { id: "111", username: "Sam" }, options: {
+          getUser: () => ({ id: "222", username: "Alex" }), getMember: () => null,
+          getString: (key: string) => key === "amount" ? amount : "Thanks",
+        }, deferReply, editReply, reply: editReply, deleteReply,
+      } as unknown as Interaction);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(editReply).toHaveBeenCalledOnce();
+      const payload = editReply.mock.calls[0]![0];
+      if (customId === HELP_BUTTON) {
+        expect(payload).toMatchObject({ flags: MessageFlags.Ephemeral | MessageFlags.SuppressEmbeds });
+      } else {
+        expect(deferReply).toHaveBeenCalledWith({ flags: MessageFlags.Ephemeral });
+        expect(payload).toMatchObject({ flags: MessageFlags.SuppressEmbeds });
+      }
+      return { deleteReply, ...payload };
+    }
+    async function stop() {
+      await adapter.stop();
+      env.store.close();
+    }
+    return { ...env, client, adapter, send, stop };
+  }
+
+  it("Discord routes Get Started and /help to the same private guide and responds to all six commands", async () => {
+    const { core, chain, tx, send, stop } = await offlineDiscord();
     try {
       const row = toPayload(buildWelcome(WEB)).components[0]!.toJSON().components;
-      expect(row).toMatchObject([{ label: "Get Started" }, { label: "Explore Flick", url: WEB }]);
-      const first = row[0]!;
-      if (!("custom_id" in first)) throw Error("Missing guide action");
-      const reply = vi.fn(async (_payload: { content: string; flags: number }) => {});
-      client.emit(Events.InteractionCreate, {
-        isChatInputCommand: () => false, isButton: () => true, customId: first.custom_id, reply,
-      } as unknown as Interaction);
-      expect(reply).toHaveBeenCalledWith(expect.objectContaining({ flags: MessageFlags.Ephemeral }));
-      const guide = reply.mock.calls[0]![0].content;
-      checkGuide(guide);
-
-      async function run(commandName: string) {
-        const deferReply = vi.fn(async () => {});
-        const editReply = vi.fn(async (_payload: ReturnType<typeof toPayload>) => {});
-        client.emit(Events.InteractionCreate, {
-          isChatInputCommand: () => true, commandName, guildId: "1", channelId: "2",
-          user: { id: "111", username: "Sam" }, options: {
-            getUser: () => ({ id: "222", username: "Alex" }), getMember: () => null,
-            getString: (key: string) => key === "amount" ? "5" : "Thanks",
-          }, deferReply, editReply,
-        } as unknown as Interaction);
-        await vi.waitFor(() => expect(editReply).toHaveBeenCalledOnce(), { interval: 5 });
-        expect(deferReply).toHaveBeenCalledWith({ flags: MessageFlags.Ephemeral });
-        return editReply.mock.calls[0]![0];
-      }
-      expect((await run("help")).content).toBe(guide);
-      expect((await run("stats")).content).toContain("GNOT delivered");
-      for (const cmd of ["link", "claim"]) expect((await run(cmd)).content).toContain("publicly linked");
-      expect((await run("request")).content).toContain("/link");
+      expect(row).toMatchObject([{ label: "Get Started", custom_id: HELP_BUTTON }, { label: "Explore Flick", url: WEB }]);
+      const guide = await send("", HELP_BUTTON);
+      checkGuide(guide.content);
+      const help = await send("help");
+      expect(help.content).toBe(guide.content);
+      expect(help.components[0]!.toJSON().components).toMatchObject([
+        { label: "Explore Flick", url: WEB, emoji: { name: "🌐" } },
+        { label: "My Flicks", url: WEB + "/mine", emoji: { name: "📬" } },
+      ]);
+      const realm = "https://onyx.testnets.gno.land/r/example/flick";
+      vi.spyOn(core, "realmUrl").mockReturnValue(realm);
+      const stats = await send("stats");
+      expect(stats.content).toContain("GNOT delivered");
+      expect(stats.components[0]!.toJSON().components).toMatchObject([{ label: "View on-chain activity", url: realm }]);
+      for (const cmd of ["link", "claim"]) expect((await send(cmd)).content).toContain("publicly linked");
+      expect((await send("request")).content).toContain("/link");
       chain.bindings.set("discord:111", ADDR_BOB);
-      expect((await run("request")).content).toContain(WEB + "/pay?");
-      expect((await run("flick")).content).toContain("Send **5 GNOT** to **Alex**?");
+      expect((await send("request")).content).toContain(WEB + "/pay?");
+      expect((await send("flick")).content).toContain("Send **5 GNOT** to **Alex**?");
       expect(tx.sends()).toHaveLength(0);
     } finally {
-      await adapter.stop();
-      store.close();
+      await stop();
+    }
+  });
+
+  it("dismisses stats and notices after one minute and both guides after two", async () => {
+    const { send, stop } = await offlineDiscord();
+    try {
+      const guide = await send("help");
+      const started = await send("", HELP_BUTTON);
+      const stats = await send("stats");
+      const info = await send("", CLAIM_PREFIX + "0".repeat(32));
+      info.deleteReply.mockRejectedValueOnce(Error("already dismissed"));
+      await vi.advanceTimersByTimeAsync(59_999);
+      expect(stats.deleteReply).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(stats.deleteReply).toHaveBeenCalledOnce();
+      expect(info.deleteReply).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(59_999);
+      expect(guide.deleteReply).not.toHaveBeenCalled();
+      expect(started.deleteReply).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(guide.deleteReply).toHaveBeenCalledOnce();
+      expect(started.deleteReply).toHaveBeenCalledOnce();
+    } finally {
+      await stop();
+    }
+  });
+
+  it("cancels outstanding cleanup timers at shutdown", async () => {
+    const { send, stop } = await offlineDiscord();
+    const last = await send("stats");
+    await stop();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(last.deleteReply).not.toHaveBeenCalled();
+  });
+
+  it("keeps actionable replies and warnings and only cleans up the successful sender receipt", async () => {
+    const { core, chain, store, client, adapter, send, stop } = await offlineDiscord();
+    try {
+      const ref = vi.spyOn(core, "setConfirmRef");
+      const patch = vi.spyOn(client.rest, "patch").mockResolvedValue({});
+      const remove = vi.spyOn(client.rest, "delete").mockResolvedValue(undefined);
+      const link = await send("link");
+      const claim = await send("claim");
+      chain.bindings.set("discord:111", ADDR_BOB);
+      const request = await send("request");
+      const choices = await send("flick", undefined, "2,125");
+      const pending = await send("flick");
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(remove).not.toHaveBeenCalled();
+      const [id, original] = ref.mock.calls[0]!;
+      const intent = store.getIntent(id)!;
+      const close = adapter.announcer.closeConfirm!;
+      await close(intent, "i:777:warning", "mismatch");
+      await close(intent, "i:777:expired", "expired");
+      await close(intent, original, "done");
+      expect(patch).toHaveBeenCalledWith(Routes.webhookMessage("777", "offline", "@original"),
+        expect.objectContaining({ body: expect.objectContaining({ content: expect.stringContaining("✓ Sent") }) }));
+      await vi.advanceTimersByTimeAsync(59_999);
+      expect(remove).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(remove).toHaveBeenCalledOnce();
+      expect(remove).toHaveBeenCalledWith(Routes.webhookMessage("777", "offline", "@original"), { auth: false });
+      for (const action of [link, claim, request, choices, pending]) {
+        expect(action.components).toHaveLength(1);
+        expect(action.deleteReply).not.toHaveBeenCalled();
+      }
+    } finally {
+      await stop();
     }
   });
 
@@ -112,6 +201,7 @@ describe("bot walkthroughs", () => {
       const guide = await run("/start " + start.searchParams.get("start"));
       expect(guide.chat_id).toBe(111);
       checkGuide(guide.text);
+      expect(guide.text).toContain(WEB + "/mine");
       expect((await run("/help")).text).toBe(guide.text);
       expect((await run("/stats")).text).toContain("GNOT delivered");
       expect((await run("/stats@FlickBot", true)).text).toContain("GNOT delivered");

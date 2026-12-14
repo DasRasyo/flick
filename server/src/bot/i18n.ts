@@ -157,7 +157,7 @@ export const MESSAGES = {
     "",
     "**Send a payment**",
     "In a server, type `/flick` and select Flick’s command. Choose a friend, enter the amount in GNOT and add an optional note.",
-    "You can also mention Flick and a friend. For example, `@Flick @user 5 Thanks!`. Check your DMs for the link.",
+    "You can also mention Flick and a friend. Try `@Flick @user 5 Thanks!` and check your DMs for the link.",
     "Review the amount and fees, then confirm in Adena on a computer. I never hold your keys.",
     "",
     "**Receive or request GNOT**",
@@ -183,7 +183,10 @@ export const MESSAGES = {
   "help.waiting": "No wallet yet? Your payment can wait on-chain. Get Adena at adena.app on a computer, then use /claim before the payment expires. The sender can cancel an unclaimed payment or get a refund after expiry.",
   "help.web": "Send GNOT by private link or request a payment at {web}",
   "help.cancel": "Cancel a waiting payment at {web}/mine with the wallet you sent from.",
-  "help.inviteDiscord": "Add Flick to your server at {url}",
+  "dc.helpWeb": "Use **Explore Flick** to send a private link or request a payment. To cancel a waiting payment, open **My Flicks** with the wallet you sent from.",
+  "dc.mine": "My Flicks",
+  "dc.invite": "Add to Server",
+  "dc.activity": "View on-chain activity",
   "help.inviteTelegram": "Add Flick to your group at {url}",
 } as const;
 

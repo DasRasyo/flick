@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PlatformUser } from "../src/bot/core.js";
 import type { Intent } from "../src/bot/store.js";
 import {
@@ -338,13 +338,22 @@ describe("claim, link, help", () => {
     expect(handleHelp().content).toContain("[Built on Gno.land](https://gno.land/)");
     expect(handleHelp().content).toContain("type `/flick` and select Flick’s command");
     expect(handleHelp().content).toContain("/request amount");
-    const core = { invites: { discord: "https://discord.com/oauth2/authorize?client_id=1", telegram: "" } } as unknown as Parameters<typeof handleHelp>[0];
-    expect(handleHelp(core).content).toContain("Add Flick to your server at https://discord.com/oauth2/authorize?client_id=1");
-    expect(handleHelp().content).toContain("`/claim` — see and collect Flicks sent to you.");
-    expect(handleHelp().content).not.toContain("/mine"); // no web URL known
     env = makeCore();
-    expect(handleHelp(env.core).content).toContain(`Send GNOT by private link or request a payment at ${WEB}\nCancel a waiting payment at ${WEB}/mine with the wallet you sent from.`);
-    expect(handleHelp().content).not.toContain("Send GNOT by private link");
+    const invite = "https://discord.com/oauth2/authorize?client_id=1";
+    vi.spyOn(env.core, "invites", "get").mockReturnValue({ discord: invite, telegram: "" });
+    const help = handleHelp(env.core);
+    expect(help.content).toContain("`/claim` — see and collect Flicks sent to you.");
+    expect(help.content).toContain("cancel a waiting payment");
+    expect(help.content).not.toContain(WEB);
+    expect(help.content).not.toContain(invite);
+    expect(help.content).not.toContain("Thanks!`.");
+    expect(help.links).toMatchObject([
+      { label: "Explore Flick", url: WEB },
+      { label: "My Flicks", url: WEB + "/mine" },
+      { label: "Add to Server", url: invite },
+    ]);
+    expect(handleHelp().links).toEqual([]);
+    expect(handleHelp().content).not.toContain("My Flicks");
   });
 
   it("/stats and /request", async () => {
@@ -352,6 +361,12 @@ describe("claim, link, help", () => {
     const st = await handleStats(env.core);
     expect(st.content).toContain("Flick on Gno.land\n\n14.3 GNOT delivered\nPayments delivered · 19\nWaiting to be claimed · 1\nLinked chat accounts · ");
     expect(st.ephemeral).toBe(true);
+    expect(st.link).toBeUndefined();
+    const realm = "https://onyx.testnets.gno.land/r/example/flick";
+    vi.spyOn(env.core, "realmUrl").mockReturnValue(realm);
+    const live = await handleStats(env.core);
+    expect(live.content).toBe(st.content);
+    expect(live.link).toMatchObject({ label: "View on-chain activity", url: realm });
     const none = await handleRequest(env.core, bob, "5", null);
     expect(none.content).toMatch(/receiving address/);
     env.chain.bindings.set("discord:222", ADDR_BOB);
