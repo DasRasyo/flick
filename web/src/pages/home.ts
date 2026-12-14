@@ -59,7 +59,9 @@ function way(name: 'link' | 'chat' | 'plane', title: string, text: string): HTML
   const example = { link: 'One link · One claim', chat: '/flick @sam 1', plane: '/flick 1' }[name];
   return h('li', { class: `way way-${name}` },
     h('h3', null, h('span', { class: 'way-icon', 'aria-hidden': 'true' }, icon(name)), title),
-    h('p', null, text), h('code', null, example), action);
+    h('p', null, text),
+    name === 'plane' && invite ? h('p', { class: 'telegram-access' }, t('common.telegramAccess')) : null,
+    h('code', null, example), action);
 }
 
 function trust(title: string, text: string): HTMLElement {
@@ -143,6 +145,7 @@ export default function home(ctx: PageCtx) {
       h('div', { class: 'cta-row' }, ...(add.length ? add : [
         navLink('/send', [t('home.ctaSend'), icon('arrow')], 'btn btn-primary btn-lg'),
         navLink('/request', t('home.ctaRequest'), 'btn btn-ghost btn-lg'),
-      ]))),
+      ])),
+      telegramGroupUrl(cfg()) ? h('p', { class: 'telegram-access' }, t('common.telegramAccess')) : null),
   );
 }

@@ -1,5 +1,5 @@
-// Telegram adapter (grammY, long polling). Works with the default privacy
-// mode: in groups the bot only receives commands addressed to it.
+// Telegram adapter (grammY, long polling). With group privacy disabled,
+// ordinary group messages also arrive. Only handle commands in group chats.
 
 import { Bot, GrammyError, InlineKeyboard, type Context } from "grammy";
 import type { User, Message } from "grammy/types";

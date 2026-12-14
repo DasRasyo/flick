@@ -31,7 +31,9 @@ You can send GNOT before you know the recipient’s address. They choose where t
 - **Discord / Telegram:** Use `/flick @sam 5` on Discord or reply to Sam’s message with `/flick 5` on Telegram. Approve the transfer in Adena. If Sam has linked a wallet and the amount fits within their daily limit, the GNOT arrives immediately. Otherwise, the transfer waits until Sam links a wallet or the limit resets.
 - **Pay me:** share a link asking for an amount, and see when it's paid.
 
-If Flick can’t identify a Telegram recipient, ask them to send `/stats` in the group. Reply to **their command** with `/flick 5`. Check the recipient in the private confirmation before approving.
+**Adding Flick to Telegram.** Add the bot as a regular member. No admin rights are needed. Telegram sends group messages to Flick so it can identify the person you reply to. Flick ignores unrelated messages and does not store them. Group admins can check message access in the member list. Self-hosting? Follow the [Telegram setup guide](server/README.md#telegram).
+
+If Flick can’t identify the recipient, reply to a **new message** they sent after Flick joined. Alternatively, ask them to send `/stats` in the group and reply to **their command** with `/flick 5`. Check the recipient in the private confirmation before approving.
 
 If you type `1.000` or `1,000`, Flick asks which amount you mean. You can review the choice before signing.
 

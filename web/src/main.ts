@@ -85,9 +85,14 @@ function renderShell(): void {
   }
   let realmLink: HTMLElement | null = null;
   let addLinks: HTMLElement[] = [];
+  let telegramAccess: HTMLElement | null = null;
   try {
     realmLink = extLink(gnowebRealmUrl(cfg()), t('footer.realm'));
     addLinks = communityLinks('footer-add');
+    // The home page already shows this notice beside the final invite buttons.
+    if (cfg().telegramBotUrl && normalizePath(location.pathname) !== '/') {
+      telegramAccess = h('p', { class: 'telegram-access' }, t('common.telegramAccess'));
+    }
   } catch {
     /* config not loaded */
   }
@@ -104,6 +109,7 @@ function renderShell(): void {
       h('p', { class: 'footer-trust' }, t('footer.trust')),
       h('p', { class: 'footer-links' }, realmLink, ' · ', navLink('/mine', t('nav.mine'))),
       addLinks.length ? h('p', { class: 'footer-links' }, ...addLinks.flatMap((a, i) => (i ? [' · ', a] : [a]))) : null,
+      telegramAccess,
     ),
   );
 }

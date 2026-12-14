@@ -1,4 +1,6 @@
 // English bot messages. Escape user content for the destination platform.
+const telegramAccess = "No admin rights needed. Telegram sends me group messages so I can identify who you reply to. I ignore unrelated messages and don’t store them.";
+
 export const MESSAGES = {
   // createIntent errors
   "err.botRecipient": "Bots can’t receive GNOT. Pick a person.",
@@ -68,7 +70,13 @@ export const MESSAGES = {
   "tg.useInGroup": "To send GNOT in a group, reply to a friend’s message with /flick followed by the amount.",
   "tg.replyUsage": "Add the amount in GNOT after /flick. You can include a note after the amount.",
   "tg.duplicate": "This message already has a payment request. Check your chat with Flick.",
-  "tg.replyNeeded": "I couldn’t identify the recipient. No payment was started. Ask them to send <code>{command}</code> in this group. Select Reply on their command (skip the bot’s response), then type <code>/flick</code> followed by the amount in GNOT.",
+  "tg.replyNeeded": [
+    "I couldn’t identify the recipient. No payment was started.",
+    "",
+    "Select Reply on a new message from them in this group. Type <code>/flick</code> followed by the amount in GNOT.",
+    "",
+    "Still stuck? Ask them to send <code>{command}</code> in the group. Reply to their command and skip my response. A group admin can check my message access in the member list.",
+  ].join("\n"),
   "tg.badTarget": "Reply to a person’s message. I can’t send GNOT to bots, channels or anonymous admins.",
   "tg.badSender": "You can’t send a Flick as an anonymous admin or a channel. Please write as yourself.",
   "tg.nothingToConfirm": "You have nothing to confirm right now. Use /flick in a group again.",
@@ -79,22 +87,22 @@ export const MESSAGES = {
   "tg.requestCantDm": "I can’t message you yet. Tap Open Flick and press Start, then use /request there.",
   "welcome.telegram": [
     "✉️ <b>Hey, I’m Flick!</b>",
-    "Turn conversations into payments.",
+    "Send GNOT to someone in this group. <b>Your friend doesn’t even need a wallet yet.</b>",
     "",
-    "Tip a creator, reward a contributor, or say thank you with GNOT.",
+    "1. Select Reply on a new message from your friend.",
+    "2. Type <code>/flick</code> followed by the amount in GNOT. Add a note if you like.",
+    "3. Check the recipient and amount in my private message. Confirm in Adena on a computer. I never hold your keys.",
     "",
-    "Reply to a friend’s message with <code>/flick</code> followed by the amount in GNOT. Add a note if you like.",
+    "🔒 " + telegramAccess,
     "",
-    "Confirm in your own wallet with Adena on a computer. I never hold your keys.",
-    "",
-    "<b>Your friend doesn’t even need a wallet yet.</b>",
     "Tap Get Started for the private guide.",
   ].join("\n"),
   "help.group": [
     "<b>Try Flick in this group</b>",
-    "Reply to a friend’s message with <code>/flick</code> followed by your chosen amount in GNOT.",
-    "For example, <code>/flick 5</code> sends 5 GNOT.",
+    "Reply to a new message from a friend with <code>/flick 5</code> to send 5 GNOT. Replace 5 with your chosen amount.",
     "Open my private message to review the payment. Only your wallet can approve it.",
+    "",
+    telegramAccess,
     "",
     "Try /stats without a wallet, or tap Get Started for the private guide.",
   ].join("\n"),
@@ -171,7 +179,7 @@ export const MESSAGES = {
     "Try /stats to see live activity. No wallet needed.",
     "",
     "<b>Send a payment</b>",
-    "Reply to a friend in a group with <code>/flick</code> followed by the amount in GNOT and an optional note.",
+    "Reply to a new message from a friend in a group with <code>/flick</code> followed by the amount in GNOT and an optional note.",
     "For example, <code>/flick 5</code> or <code>/flick 12.5 Thanks!</code>.",
     "Open my private message. If prompted, tap Open Flick, then Start. Review the amount and fees before confirming in Adena on a computer. I never hold your keys.",
     "",
@@ -188,7 +196,7 @@ export const MESSAGES = {
   "dc.mine": "My Flicks",
   "dc.invite": "Add to Server",
   "dc.activity": "View on-chain activity",
-  "help.inviteTelegram": "Add Flick to your group at {url}",
+  "help.inviteTelegram": telegramAccess + "\nAdd Flick to your group at {url}",
 } as const;
 
 export type MsgKey = keyof typeof MESSAGES;

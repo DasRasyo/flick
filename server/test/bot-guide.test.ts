@@ -173,7 +173,8 @@ describe("bot walkthroughs", () => {
       }) as Transformer);
     });
     vi.spyOn(Bot.prototype, "start").mockResolvedValue();
-    await startTelegram(core, "offline", silentLogger);
+    const log = vi.fn();
+    await startTelegram(core, "offline", { ...silentLogger, debug: log, info: log, warn: log, error: log });
     let id = 0;
     async function run(text: string, group = false) {
       const chat = group ? { id: -10, type: "group" as const, title: "Test" } : { id: 111, type: "private" as const, first_name: "Sam" };
@@ -189,6 +190,19 @@ describe("bot walkthroughs", () => {
       return messages.at(-1)!;
     }
     try {
+      // With privacy mode disabled, grammY also sees unrelated group conversations.
+      const changes = () => store.db.prepare("SELECT total_changes() AS n").get();
+      const before = changes();
+      log.mockClear();
+      for (const type of ["group", "supergroup"] as const) {
+        await bot.handleUpdate({ update_id: ++id, message: {
+          chat: { id: -10, type, title: "Test" }, message_id: id, date: 1,
+          text: "Have you seen the new guide?", from: { id: 111, is_bot: false, first_name: "Sam" },
+        } });
+      }
+      expect(changes()).toEqual(before);
+      expect(log).not.toHaveBeenCalled();
+      expect(messages).toHaveLength(0);
       const group = await run("/help@FlickBot", true);
       expect(group.chat_id).toBe(-10);
       expect(group.text).not.toContain("@FlickBot");

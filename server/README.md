@@ -117,12 +117,15 @@ to a server, the bot posts one intro in its system channel (if it may post there
 
 ### Telegram
 
-Create a bot with @BotFather and set `TELEGRAM_TOKEN`. Keep the default privacy mode.
+Create a bot with @BotFather and set `TELEGRAM_TOKEN`. For replies to ordinary group messages without admin rights, use `/setprivacy` in @BotFather, select your bot and choose **Disable**. This changes [group privacy](https://core.telegram.org/bots/features#privacy-mode) for the whole bot. Tell group owners before they add it. Telegram will deliver group conversations to the bot. Flick ignores unrelated group messages and does not store them.
+
+For existing groups, remove the bot and add it back as a regular member after changing this setting. Check for **has access to messages** in the member list. To test without a payment, send a new message as yourself and reply to it with `/flick 1`. Flick should ask you to choose someone else. Then reply to another member’s new message and check the recipient in the private prompt without signing.
+
 In a group, reply to someone's message with `/flick 5 thanks` (replies to channel posts,
 anonymous admins, Telegram service messages and bots are refused): the confirm link goes to
 the private chat and the command gets a ✍ reaction (a short "I sent you a private message"
 line where reactions are turned off, or an "Open Flick" button if the user never started the
-bot). Usage errors also go to the private chat. Each sender may have at most 5 unconfirmed sends open. `/claim` and
+bot). If Flick can’t identify the recipient, it starts no payment. Try a new message or reply to the recipient’s own `/stats` command. Usage errors also go to the private chat. Each sender may have at most 5 unconfirmed sends open. `/claim` and
 `/link` work in the private chat (in a group they answer with an "Open Flick" deep link,
 `t.me/<bot>?start=claim|link`); `/request 5 note` sends the link privately; `/stats` and
 `/help` work anywhere; other text in the private chat gets a pointer to `/help`. When added to a group, the bot posts one intro. The command menu is

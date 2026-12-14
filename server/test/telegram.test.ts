@@ -91,7 +91,13 @@ describe("group reply metadata", () => {
     const r = await handleGroupFlick(env.core, group("/flick 10 Great work!", replyTarget({}).target), d);
     expect(r?.react).toBe(ERROR_REACTION);
     expect(r?.html).not.toMatch(/Great work|10/);
-    expect(sent[0]![1].html).toContain("/stats@FlickBot");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]![1].html).toContain("No payment was started.");
+    expect(sent[0]![1].html).toContain("Reply on a new message");
+    expect(sent[0]![1].html).toContain("message access");
+    expect(sent[0]![1].html).toContain("<code>/stats@FlickBot</code>");
+    expect(sent[0]![1].html).toContain("<code>/flick</code>");
+    expect(sent[0]![1].buttons).toBeUndefined();
     expect(env.store.listPending()).toHaveLength(0);
   });
 });
@@ -259,7 +265,7 @@ describe("group /flick", () => {
   it("requires a reply and a valid amount (answered in the group when the bot can't DM)", async () => {
     env = makeCore();
     const { d, sent } = deps(false);
-    expect((await handleGroupFlick(env.core, group("/flick 5", null), d))?.html).toContain("/stats@FlickBot");
+    expect((await handleGroupFlick(env.core, group("/flick 5", null), d))?.html).toContain("<code>/stats@FlickBot</code>");
     expect((await handleGroupFlick(env.core, group("/flick abc"), d))?.html).toMatch(/not an amount/);
     expect((await handleGroupFlick(env.core, group("/flick 1.000"), d))?.html).toMatch(/Which amount/);
     expect((await handleGroupFlick(env.core, group("/flick <b>x</b>"), d))?.html).not.toContain("<b>x");
@@ -384,6 +390,11 @@ describe("private commands", () => {
     expect(intro.html).toContain("<code>/flick</code> followed by the amount");
     expect(intro.html).not.toContain("@FlickBot");
     const guide = handleHelp(env.core, "FlickBot").html;
+    for (const text of [g.html, intro.html, guide]) {
+      expect(text).toContain("No admin rights needed.");
+      expect(text).toContain("Telegram sends me group messages");
+      expect(text).toContain("ignore unrelated messages and don’t store them");
+    }
     expect(guide).toContain("For example, <code>/flick 5</code> or <code>/flick 12.5 Thanks!</code>");
     expect(guide).toContain("<code>/flick@FlickBot 5</code>");
     expect(guide.indexOf("/flick 5")).toBeLessThan(guide.indexOf("/flick@FlickBot"));

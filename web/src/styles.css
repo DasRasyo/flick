@@ -1796,6 +1796,8 @@ body:has(.receipt[open]) { overflow: hidden; }
 
 .home .cta-final h2 { margin: 0 auto 12px; }
 .cta-final p { margin: 0 auto; max-width: 56ch; }
+.way .telegram-access, .cta-final .telegram-access { font-size: .875rem; color: var(--ink-2); }
+.cta-final .telegram-access { margin-top: 16px; max-width: 68ch; }
 
 
 .cta-final .cta-row {

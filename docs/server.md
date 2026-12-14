@@ -84,7 +84,7 @@ link.
 
 **Groups and deep links.** The bot introduces itself when added to a Telegram group
 or a Discord server with a writable system channel. Telegram group `/help` gives a short example.
-The intro asks the sender to choose an amount. Group help gives a worked example. The private guide also offers
+The intro asks the sender to choose an amount. The [Telegram setup](../server/README.md#telegram) allows the bot to receive group messages without admin rights. The welcome message and help explain this access. Flick uses the reply author to identify the recipient and discards unrelated chat. If the author is unavailable, the sender can retry with a fresh message or the recipient’s own `/stats` command. Group help gives a worked example. The private guide also offers
 `/flick@FlickBot 5` with the actual bot username for groups with multiple bots.
 Get Started opens the private guide through `t.me/<bot>?start=help` on Telegram. On Discord, Get Started and `/help` both show the guide only to the person requesting it. Both platforms show
 Explore Flick when `WEB_URL` uses HTTPS. Private help covers commands, payment links,

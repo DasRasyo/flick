@@ -128,6 +128,11 @@ const CONFIG = JSON.stringify({ admin: SENDER, paused: false, pkgPath: REALM, ap
     ok(await p.getAttribute('.way-link a', 'href') === '/send' &&
       await p.getAttribute('.way-chat a', 'href') === 'https://discord.com/invite/flick' &&
       await p.getAttribute('.way-plane a', 'href') === 'https://t.me/FlickTestBot?startgroup=flick', 'home card actions');
+    for (const area of ['.way-plane', '.cta-final']) {
+      const access = await p.locator(area + ' .telegram-access').innerText({ timeout: 3000 });
+      ok(access.includes('No admin rights needed') && access.includes('Telegram sends group messages') &&
+        access.includes('does not store them'), 'Telegram access notice ' + area);
+    }
     ok(await p.evaluate(() => document.documentElement.dataset.theme === 'dark'), 'system theme on first visit');
     await p.selectOption('.theme', 'light');
     await p.reload();

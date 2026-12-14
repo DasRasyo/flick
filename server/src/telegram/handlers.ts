@@ -171,7 +171,10 @@ export async function handleGroupFlick(core: BotCore, m: GroupFlickInput, deps: 
   if (m.fromSenderChat || NON_PERSON_IDS.has(m.from.id) || m.from.isBot) return { html: h("tg.badSender") };
   const p = parseFlickCommand(m.text);
   if (!p) return privately(deps, m.from.id, { html: h("tg.replyUsage") });
-  if (!m.replyTo) return privately(deps, m.from.id, { html: h("tg.replyNeeded", { command: deps.botUsername ? "/stats@" + deps.botUsername : "/stats" }) });
+  if (!m.replyTo) {
+    const command = deps.botUsername ? "/stats@" + deps.botUsername : "/stats";
+    return privately(deps, m.from.id, { html: render("tg.replyNeeded", { command }, escapeHtml) });
+  }
   if (isNonPerson(m.replyTo)) return privately(deps, m.from.id, { html: h("tg.badTarget") });
   const r = await core.createIntent({
     platform: "telegram",
