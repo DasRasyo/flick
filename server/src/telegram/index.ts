@@ -95,13 +95,13 @@ export async function startTelegram(core: BotCore, token: string, log: Logger, i
   const announcer: Announcer = {
     async announce(intent: Intent) {
       if (!intent.channelId) throw new Error("intent has no chat");
-      const r = buildAnnouncement(intent, core.proofUrl(intent));
+      const r = buildAnnouncement(intent, core.proofUrl(intent), intent.fate, botUsername);
       const m = await bot.api.sendMessage(intent.channelId, r.html, sendOptions(r, intent.replyTo ? Number(intent.replyTo) : undefined));
       return String(m.message_id);
     },
     async updateAnnouncement(intent, fate) {
       if (!intent.channelId || !intent.announceMsgId) return;
-      const r = buildAnnouncement(intent, core.proofUrl(intent), fate);
+      const r = buildAnnouncement(intent, core.proofUrl(intent), fate, botUsername);
       // No reply_markup: the Claim button is removed.
       await bot.api.editMessageText(intent.channelId, Number(intent.announceMsgId), r.html, {
         parse_mode: "HTML",

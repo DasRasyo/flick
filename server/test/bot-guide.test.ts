@@ -174,7 +174,7 @@ describe("bot walkthroughs", () => {
     });
     vi.spyOn(Bot.prototype, "start").mockResolvedValue();
     const log = vi.fn();
-    await startTelegram(core, "offline", { ...silentLogger, debug: log, info: log, warn: log, error: log });
+    const { announcer } = await startTelegram(core, "offline", { ...silentLogger, debug: log, info: log, warn: log, error: log });
     let id = 0;
     async function run(text: string, group = false) {
       const chat = group ? { id: -10, type: "group" as const, title: "Test" } : { id: 111, type: "private" as const, first_name: "Sam" };
@@ -232,6 +232,12 @@ describe("bot walkthroughs", () => {
         if (command.includes("12.5")) expect(dm.text).toContain("<b>12.5 GNOT</b>");
         expect(dm.reply_markup!.inline_keyboard[0]![0]!.url).toContain(WEB + path);
       }
+      const intent = core.openIntentsOf("telegram", "111")[0]!;
+      await announcer.announce({ ...intent, status: "confirmed", envelopeId: 7, direct: false });
+      const announcement = messages.at(-1)!;
+      expect(String(announcement.chat_id)).toBe("-10");
+      expect(announcement.text).toContain('href="https://t.me/FlickBot?start=claim"');
+      expect(announcement.reply_markup!.inline_keyboard[0]![0]).toMatchObject({ text: "Claim", callback_data: "claim:" + intent.id });
       expect(tx.sends()).toHaveLength(0);
     } finally {
       store.close();

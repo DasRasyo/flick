@@ -82,6 +82,13 @@ export const MESSAGES = {
   "tg.nothingToConfirm": "You have nothing to confirm right now. Use /flick in a group again.",
   "tg.privateOnly": "Let’s do this in private, so your link stays yours.",
   "tg.dmBind": "I sent you a private message with your personal link.",
+  "tg.waiting": [
+    "{recipient}, tap Claim to collect your GNOT for free.",
+    "",
+    "Can’t see the button? <a href=\"{claimUrl}\">Claim your GNOT here</a> or send <code>/claim</code> to @{bot} in a private chat.",
+    "",
+    "The sender can cancel until you claim.",
+  ].join("\n"),
   "tg.cantDm": "Open @{bot} in a private chat and press Start to get your link.",
   "tg.requestDm": "I sent you the payment link in a private message.",
   "tg.requestCantDm": "I can’t message you yet. Tap Open Flick and press Start, then use /request there.",

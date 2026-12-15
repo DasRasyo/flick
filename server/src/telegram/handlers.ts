@@ -379,7 +379,7 @@ const FATE_KEY: Record<Exclude<Fate, "open">, MsgKey> = {
 };
 
 /** The public announcement in the group (see discord/handlers.ts buildAnnouncement). */
-export function buildAnnouncement(intent: Intent, proofUrl = "", fate?: Fate | null): TgReply {
+export function buildAnnouncement(intent: Intent, proofUrl = "", fate = intent.fate, botUsername = ""): TgReply {
   const amount = intent.chainAmount ?? intent.amount;
   const sender = new Raw(mention(intent.senderId, intent.senderName));
   const recipient = new Raw(mention(intent.recipientId, intent.recipientName));
@@ -388,8 +388,15 @@ export function buildAnnouncement(intent: Intent, proofUrl = "", fate?: Fate | n
   const proof = proofUrl ? `\n<a href="${escapeHtml(proofUrl)}">${h("ann.proof")}</a>` : "";
   if (intent.direct) return { html: html + "\n" + h("ann.direct") + proof };
   if (fate && fate !== "open") return { html: html + "\n" + h(FATE_KEY[fate]) + proof };
+  // The public link opens this bot's private /start claim flow for whoever taps it.
+  // The one-time address link is only issued in the private chat.
+  const waiting = botUsername
+    ? render("tg.waiting", {
+        recipient: intent.recipientName, bot: botUsername, claimUrl: deepLink(botUsername, START_CLAIM),
+      }, escapeHtml)
+    : h("ann.waiting", { recipient: intent.recipientName });
   return {
-    html: html + "\n" + h("ann.waiting", { recipient: intent.recipientName }) + proof,
+    html: html + "\n" + waiting + proof,
     buttons: [{ text: t("button.claim"), callbackData: CLAIM_PREFIX + intent.id }],
   };
 }

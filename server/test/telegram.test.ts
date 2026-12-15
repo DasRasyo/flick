@@ -495,16 +495,40 @@ describe("announcement", () => {
     expect(r.buttons).toEqual([{ text: "Claim", callbackData: CLAIM_PREFIX + "b".repeat(32) }]);
     expect(Buffer.byteLength(r.buttons![0]!.callbackData!)).toBeLessThanOrEqual(64);
   });
-  it("edited after the fate is known: no button", () => {
-    const r = buildAnnouncement(intent({}), "", "cancelled");
-    expect(r.html).toContain("\nCancelled by the sender.");
-    expect(r.html).not.toContain("waiting");
+  it.each([
+    ["gnoland-1", "FlickGNOTBot", "/mainnet/link#t="],
+    ["onyx-1", "FlickOnyxBot", "/link#t="],
+  ])("offers a private claim path on %s even if the group button is hidden", async (chainId, bot, linkPath) => {
+    env = makeCore({ chainId });
+    env.chain.pending.set("telegram:222", { ids: [7, 9], count: 2, total: 2_100_000 });
+    const r = buildAnnouncement(intent({ recipientName: "Bob <i>" }), "https://gno.land/r/x/flick:e/7", "open", bot);
+    expect(r.html).toContain("Bob &lt;i&gt;, tap Claim");
+    expect(r.html).toContain(`<a href="https://t.me/${bot}?start=claim">Claim your GNOT here</a>`);
+    expect(r.html).toContain(`<code>/claim</code> to @${bot} in a private chat`);
+    expect(r.html).toContain("The sender can cancel until you claim.");
+    expect(r.html).toContain("View on-chain record");
+    expect(r.html).not.toMatch(/#t=|#i=|\{\w+\}/);
+    expect(r.buttons).toEqual([{ text: "Claim", callbackData: CLAIM_PREFIX + "b".repeat(32) }]);
+
+    const payload = new URL(r.html.match(/href="(https:\/\/t\.me\/[^"]+)"/)![1]!).searchParams.get("start")!;
+    const [recipient] = await handleStart(env.core, bob, payload, bot);
+    expect(recipient!.html).toContain("2.1 GNOT is waiting for you (2 Flicks)");
+    expect(recipient!.buttons![0]!.url!.startsWith(WEB + linkPath)).toBe(true);
+    const [other] = await handleStart(env.core, alice, payload, bot);
+    expect(other!.html).not.toContain("2.1 GNOT");
+    expect(env.tx.sends()).toHaveLength(0);
+  });
+  it.each(["claimed", "cancelled", "refunded", "gone"] as const)("removes all claim options when %s", (fate) => {
+    const r = buildAnnouncement(intent({}), "", fate, "FlickGNOTBot");
+    if (fate === "cancelled") expect(r.html).toContain("\nCancelled by the sender.");
+    expect(r.html).not.toMatch(/start=claim|\/claim|@FlickGNOTBot|tap Claim/);
     expect(r.buttons).toBeUndefined();
   });
 
   it("direct delivery has no button", () => {
-    const r = buildAnnouncement(intent({ direct: true, envelopeId: 0 }));
+    const r = buildAnnouncement(intent({ direct: true, envelopeId: 0 }), "", null, "FlickOnyxBot");
     expect(r.html).toContain("✓ Delivered directly to the recipient’s wallet.");
+    expect(r.html).not.toMatch(/start=claim|\/claim|@FlickOnyxBot/);
     expect(r.buttons).toBeUndefined();
   });
   it("escapeHtml", () => {
