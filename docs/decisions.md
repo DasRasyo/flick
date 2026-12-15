@@ -5,7 +5,7 @@ These decisions describe the current release. The [API](api.md) lists the public
 ## Claims and accounting
 
 1. **Claim signatures** cover chain ID, realm path, envelope ID, one-time public key and destination. A signed claim only applies to that envelope and address.
-2. **Repository identity** stays separate from personal and deployment identities.
+2. **Single-use links.** After verifying the signature, [`ClaimLink`](../realm/link.gno) removes the envelope before transferring the funds. A second claim for the same ID finds no open envelope.
 3. **Initial administration** belongs to the address that deploys the package. Each network maintains its own state.
 4. **Admin rotation** needs a proposal and acceptance by the new admin. The admin cannot withdraw user deposits.
 5. **Payment requests** accumulate by recipient and reference. The reference identifies a request and permits multiple contributions. Before opening the wallet the page checks the total again. For fixed amounts the realm checks the reviewed total again at execution. A stale approval cannot forward the same remaining balance twice.
@@ -36,10 +36,10 @@ These decisions describe the current release. The [API](api.md) lists the public
 ## Operations and trade-offs
 
 26. **Probation** lasts seven days from the original binding. During its first two days, amounts already waiting when the binding was made count toward the global cap. Later they share the per-binding cap with new sends. The last envelope ID at binding distinguishes old and new sends even within the same block. Rebinding preserves that boundary and the original start time.
-27. **Hackathon pricing.** Flick charges no platform commission. The minimum relay fee is 0.03 GNOT. It pays whoever submits the claim, delivery or expiry refund. A direct chat delivery or sender cancellation returns the relay fee to the sender. The admin may adjust the minimum for new envelopes. See decision 33 for link pricing.
+27. **Relay fees.** Flick charges no platform commission. The default minimum relay fee is 0.03 GNOT. It pays whoever submits the claim, delivery or expiry refund. A direct chat delivery or sender cancellation returns the relay fee to the sender. The admin may adjust the minimum for new envelopes. See decision 33 for link pricing.
 28. **Attester limits** default to 500 new bindings per attester per fixed 24-hour window. The window begins with the first successful binding. Discord and Telegram share this count when using the same attester. Raising the limit increases both onboarding capacity and exposure to incorrect bindings.
 29. **API errors** include a stable code and, when available, a reason so clients can explain a rejection in English.
-30. **Storage buckets** stay allocated after the last record is removed. The first use of each of the 64 binding buckets adds a one-time cost. The Onyx attester starts with a planned balance of **10 test GNOT**. Track successful bindings, top-ups and `attesterBalance` from `/api/health` to measure the net cost. Set the mainnet budget after reviewing the results and available grant.
+30. **Storage buckets** stay allocated after the last record is removed. The first use of each of the 64 binding buckets adds a one-time cost. [Track operating costs](operations.md#tracking-operating-costs-on-onyx) across multiple bindings to account for both new and reused buckets.
 31. **Payout order** examines up to 20 envelopes. A large payment can keep its place while later, smaller payments fit the remaining daily limit.
 32. **Relay checks** require readable candidate envelopes and a fresh list of IDs when leaving the queue. The relay matches receipts to envelope amounts. After a lost reply, only matching Claimed events count as evidence of delivery.
 33. **Link fees** use the higher of the realm minimum and 1.5 times the estimated claim gas cost, up to 1 GNOT. Future price increases can still make a claim unprofitable.

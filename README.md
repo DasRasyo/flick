@@ -2,11 +2,13 @@
 
 **The social payment layer for Gno.land.**
 
-[Built on Gno.land](https://gno.land/) · [Third-party credits](THIRD_PARTY_NOTICES.md)
+[**Try Flick on Onyx**](https://flick.conqueror.dev/) · [**Watch the demo (3:40)**](https://youtu.be/1OnR4pGwnII) · [Run locally](#try-it-locally) · [Architecture](docs/architecture.md)
 
 Tip a creator on Telegram, reward a contributor on Discord or pay a friend with a private link. To get paid, set an amount and share a payment request.
 
 A username, a message or a private link is all it takes to get started. Your friends don’t even need a wallet yet. They choose a receiving address when they claim. The sender covers a separate relay fee so the recipient can receive the full amount without paying gas. Flick takes no commission.
+
+[Built on Gno.land](https://gno.land/) · [Third-party credits](THIRD_PARTY_NOTICES.md)
 
 ## Deployments
 
@@ -15,9 +17,7 @@ A username, a message or a private link is all it takes to get started. Your fri
 | Onyx Testnet | 🟢 Live | [View on Gno.land](https://onyx.testnets.gno.land/r/g1m9trj8c4uh0x2nqacdnsqjja73vzma23z9g9ku/flick) |
 | Gno.land Mainnet | 🟡 Pending deployment | Coming soon |
 
-**Local preview** · [Run Flick](#try-it-locally) · [Verify the full stack](#verify-the-full-stack) · [Architecture](docs/architecture.md) · [Demo walkthrough](docs/demo-script.md) · [Launch kit](docs/launch.md)
-
-The default preview includes a claim recorded on a temporary local chain. Open `/?demo=claim` to view the receipt without a wallet. The recipient started at zero and received 1.5 GNOT.
+The live app and video use Onyx test GNOT. To send a payment, select Onyx in Adena on your computer.
 
 ![Flick: send GNOT by link or by tagging someone on Discord or Telegram](web/public/og.png)
 
@@ -55,13 +55,13 @@ The project has been reviewed internally. It has not had an independent professi
 | [`web/`](web) | Static web app (Vite + TypeScript), Adena wallet |
 | [`server/`](server) | Relay, keeper, bot core, Discord and Telegram adapters (Node + TypeScript) |
 | [`scripts/`](scripts) | Local chain, measurements, deploy/status/setup |
-| [`docs/`](docs) | [Architecture](docs/architecture.md), [interface contract](docs/api.md), [security](docs/security.md), [run your own relay](docs/run-your-own-relayer.md), [runbook](docs/RUNBOOK.md), [demo script](docs/demo-script.md), [design decisions](docs/decisions.md), [verified assumptions](docs/verified-assumptions.md) |
+| [`docs/`](docs) | [Architecture](docs/architecture.md), [interface contract](docs/api.md), [security](docs/security.md), [run your own relay](docs/run-your-own-relayer.md), [runbook](docs/RUNBOOK.md), [design decisions](docs/decisions.md), [verified assumptions](docs/verified-assumptions.md) |
 
 For a public deployment, use the [separate signer and operator checklist](docs/operations.md). Run `scripts/review.sh` for the internal automated checks.
 
 ## Try it locally
 
-Requirements: Go 1.25+, Node 22, git.
+Install Go 1.25+, Node 22 and Git. After setup, you can [verify the full stack](#verify-the-full-stack).
 
 ```bash
 # 1. Gno toolchain pinned to the chain version (skip if ~/go/bin/gnokey is already v1.8.0)
@@ -80,6 +80,8 @@ scripts/dev-all.sh                         # writes server/.env for the dev chai
 # Optional, on a FRESH chain: run every flow and print gas and storage per call
 scripts/measure.sh
 ```
+
+To inspect a receipt without connecting a wallet, open `http://127.0.0.1:5173/?demo=claim` with the default local configuration. It shows a recorded claim from a temporary development chain. The recipient started with zero GNOT and received 1.5 GNOT. To use your own receipt, follow the [claim verification guide](docs/operations.md#verify-and-publish-a-claim-receipt).
 
 Other ports (e.g. something already on 26657/8787/5173): `dev-all.sh` uses fixed ports, so start the parts yourself: `FLICK_RPC=http://127.0.0.1:28660 scripts/dev-setup.sh`; write `server/.env` like `dev-all.sh` does with `PORT`, `RPC_URL`, `GNOWEB_URL` and `WEB_URL` changed, then `cd server && npm run dev`; copy `web/public/config.json` outside the repo with your `rpcUrl`/`serverUrl`/`gnowebUrl` and run `cd web && FLICK_CONFIG=/abs/path/config.json npm run dev -- --port 5200 --strictPort`. gnokey and gno are in `~/go/bin` after `make install`; add it to `PATH` for the `gnokey` commands in the docs.
 
@@ -123,9 +125,10 @@ Claims, deliveries and refunds are open to anyone, so funds stay claimable and r
 
 ## Roadmap
 
-1. Verify the Onyx deployment with Adena and both live chat bots. Publish the realm path, demo and app links once confirmed.
-2. Validate the mainnet configuration separately and monitor relay balances and delivery delays.
-3. Evaluate group gifts and additional chat platforms. Each send in this version requires the sender’s wallet approval.
+- **Mainnet launch.** Deploy Flick on Gno.land mainnet, verify payments end to end and monitor relay balances and delivery times.
+- **Flick Balance (planned for 2.0).** An optional GNOT balance shared across Discord and Telegram would let you set spending limits, confirm each tip in chat and withdraw available funds to your wallet at any time. We plan to test it on Onyx in a separate Gno realm before releasing it on mainnet.
+- **X integration.** We’re exploring a way to tip the author of a helpful post. You could tag the Flick bot in a reply, enter an amount and confirm the tip from your Flick Balance.
+- **Group gifts.** Explore ways for several people to contribute to a single gift.
 
 ## License
 

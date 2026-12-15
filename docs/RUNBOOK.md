@@ -11,7 +11,7 @@ Keep the admin and backup attester offline. The API keybase contains the relayer
 
 1. Check GPAS and `scripts/status.sh "$NETWORK" "$DEPLOYER_ADDRESS"`. Leave a parked package in the queue while it awaits review. If the team reports a failure or rejection, read the reason and fix it first. Only an intentional replacement of the parked code should be confirmed with `replace`. New deployments use `deploy`. The script stops if package status is unavailable or changes before broadcast.
 2. Keep the deployer funded through activation. The latest local simulation estimated a storage deposit of 11.6305 GNOT and 11.7305 GNOT including gas. Verify the target network simulation before confirming.
-3. If review is delayed, prepare the public package path, transaction hash and GPAS link for the organizers. Mark a pending deployment accurately on DoraHacks. A planned path does not satisfy the [mainnet requirement](https://teapaw.org/_gnoland/article/2131425976332730521). Once live, put the gnoweb URL and realm path on the first two lines of the build details and verify the saved entry.
+3. Record the package path, transaction hash and GPAS link. When the package status changes to `live`, open the realm on gnoweb and check that its path matches the web configuration for that network.
 
 ## B. Relay or attester out of gas money
 
@@ -116,5 +116,4 @@ Not fatal, retried every 30 s, but needs attention:
 )
 ```
 
-- Keep the VPS and domain paid until the end of the retention judging.
-- Report usage honestly: list the team's own addresses (deployer, relayer, attesters, personal wallets) and exclude them from every number.
+- Check hosting and domain renewal dates and confirm that renewal notices reach the operator.
