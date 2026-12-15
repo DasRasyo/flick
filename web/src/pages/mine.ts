@@ -5,6 +5,7 @@ import { t } from '../i18n';
 import { gnowebRealmUrl } from '../lib/config';
 import { claimUrl } from '../lib/linkkey';
 import { envelopeOf, envelopesBy, type Envelope } from '../lib/realm';
+import { onyxOrigin, wasOnyxSite } from '../lib/action-links';
 import { autoForgettable, forgetAll, forgetRecord, recordsFor, upsertRecord, type LinkRecord } from '../lib/store';
 import { toUgnot } from '../lib/ugnot';
 import { nowSeconds } from '../lib/util';
@@ -275,9 +276,9 @@ export default function mine(ctx: PageCtx) {
     );
   };
 
-  const linkActions = (rec: LinkRecord): HTMLElement[] => {
+  const linkActions = (rec: LinkRecord, origin = location.origin): HTMLElement[] => {
     if (rec.id === null) return [];
-    const url = claimUrl(location.origin, { id: rec.id, seedHex: rec.seedHex });
+    const url = claimUrl(origin, { id: rec.id, seedHex: rec.seedHex }, rec.chainId);
     const qrBox = h('div', { class: 'qr-inline', hidden: true });
     const qrBtn = button(t('mine.showQr'), () => {
       if (qrBox.hidden && !qrBox.firstChild) qrBox.append(qrCode(url, t('send.res.qrLabel')));
@@ -285,6 +286,22 @@ export default function mine(ctx: PageCtx) {
       qrBtn.setAttribute('aria-expanded', String(!qrBox.hidden));
     }, 'btn btn-secondary btn-small', { 'aria-expanded': 'false' });
     return [copyButton(url, t('mine.copyLink'), 'btn btn-secondary btn-small'), qrBtn, qrBox];
+  };
+
+  // Old testnet records still live on this origin. Expose only local copy
+  // and QR actions, never look up these IDs or cancel them on mainnet.
+  const oldOnyxLinks = () => {
+    if (!wasOnyxSite(location.origin, cfg().chainId)) return null;
+    const records = recordsFor('onyx-1', cfg().realmPath).filter(rec => rec.id !== null);
+    const openOnyx = extLink(onyxOrigin + '/mine', t('mine.openOnyx'));
+    if (!records.length) return h('p', { class: 'help' }, openOnyx);
+    return h('details', { class: 'section' },
+      h('summary', null, t('mine.onyxTitle')),
+      h('p', { class: 'help' }, t('mine.onyxHelp'), ' ', openOnyx),
+      h('ul', { class: 'envs' }, ...records.map(rec =>
+        h('li', { class: 'env' },
+          h('div', { class: 'env-main' }, gnot(BigInt(rec.amount), 'amount'), '#' + rec.id),
+          h('div', { class: 'env-actions' }, ...linkActions(rec, onyxOrigin))))));
   };
 
   const renderLocal = () => {
@@ -438,6 +455,7 @@ export default function mine(ctx: PageCtx) {
       h('h2', { id: 'mine-local' }, t('mine.localTitle')),
       h('p', { class: 'help' }, t('mine.localHelp')),
       localEl),
+    oldOnyxLinks(),
   );
 }
 

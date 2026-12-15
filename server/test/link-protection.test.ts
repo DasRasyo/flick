@@ -31,7 +31,7 @@ function setup() {
   const check = new LinkCheck(db, cfg, now);
   const guard = { service: signer, check, configured: true, turnstile: false, refresh: () => {} };
   const core = new BotCore(env.store, env.chain, env.tx, env.tokens, {
-    webUrl: WEB, intentTtlSec: 900, bindTokenTtlSec: 600, now, linkGuard: guard,
+    chainId: "dev", webUrl: WEB, intentTtlSec: 900, bindTokenTtlSec: 600, now, linkGuard: guard,
   });
   const issue = (handle: string) => env.tokens!.issue(handle, now() / 1000);
   return { ...env, core, db, check, issue, service, signer, guard, now, setBalance: (n: bigint) => { balance = n; } };

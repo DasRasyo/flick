@@ -87,7 +87,7 @@ describe.runIf(RUN)("integration (local gnodev)", () => {
     bob = addrOf("bob");
     store = new BotStore(":memory:");
     core = new BotCore(store, chain, tx, new BindTokens("i".repeat(40), 600), {
-      webUrl: "http://localhost:5173",
+      chainId: CHAIN_ID, webUrl: "http://localhost:5173",
       intentTtlSec: 900,
       bindTokenTtlSec: 600,
       events,

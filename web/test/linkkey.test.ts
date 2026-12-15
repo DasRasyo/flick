@@ -30,7 +30,7 @@ describe('link fragment', () => {
     }
     // Whitespace inside the link (a chat app's line break) is still tolerated.
     expect(parseFragment(`#42.${SEED.slice(0, 30)}\n${SEED.slice(30)}`)).toEqual(f);
-    expect(claimUrl('https://flick.example', f)).toBe(`https://flick.example/c#42.${SEED}`);
+    expect(claimUrl('https://flick.example', f, 'onyx-1')).toBe(`https://flick.example/c#42.${SEED}`);
   });
 
   it('reads every positive safe ID accepted by the formatter up to the boundary', () => {

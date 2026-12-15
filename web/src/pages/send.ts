@@ -398,7 +398,7 @@ async function createLink(
       return;
     }
     state.result = {
-      saved, id, link: claimUrl(location.origin, { id, seedHex: key.seedHex }),
+      saved, id, link: claimUrl(location.origin, { id, seedHex: key.seedHex }, c.chainId),
       amount, memo, txHash: tx.hash,
     };
     redraw();

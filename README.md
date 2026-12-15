@@ -2,7 +2,7 @@
 
 **The social payment layer for Gno.land.**
 
-[**Try Flick on Onyx**](https://flick.conqueror.dev/) · [**Watch the demo (3:40)**](https://youtu.be/1OnR4pGwnII) · [Run locally](#try-it-locally) · [Architecture](docs/architecture.md)
+[**Try Flick on Onyx**](https://flick-onyx.conqueror.dev/) · [**Watch the demo (3:40)**](https://youtu.be/1OnR4pGwnII) · [Run locally](#try-it-locally) · [Architecture](docs/architecture.md)
 
 Tip a creator on Telegram, reward a contributor on Discord or pay a friend with a private link. To get paid, set an amount and share a payment request.
 

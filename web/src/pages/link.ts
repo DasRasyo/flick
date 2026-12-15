@@ -135,7 +135,7 @@ export default function link(ctx: PageCtx) {
   // keep the original URL in their history database; the token is single-use
   // and expires within minutes.
   if (target.kind === 'bind') {
-    if (location.hash || ctx.url.search) history.replaceState(null, '', '/link');
+    if (location.hash || ctx.url.search) history.replaceState(null, '', ctx.url.pathname);
   }
   const root = h('div', { class: 'page page-link' });
   if (target.kind === 'rebind') {

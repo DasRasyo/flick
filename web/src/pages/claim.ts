@@ -3,7 +3,8 @@ import { cfg, wallet } from '../env';
 import { t } from '../i18n';
 import { gnowebRealmUrl } from '../lib/config';
 import { isAddress } from '../lib/bech32';
-import { claimMessage, claimUrl, parseFragment, pubKeyFromSeed, signClaim } from '../lib/linkkey';
+import { actionPath } from '../lib/action-links';
+import { claimMessage, claimUrl, parseFragment, pastedClaimPath, pubKeyFromSeed, signClaim } from '../lib/linkkey';
 import { envelopeOf, realmClaimMessage, type Envelope } from '../lib/realm';
 import { currentGasFee, fallbackGasFee, gasFeeOk, gasWantedFor } from '../lib/gas';
 import { isRelayUnavailable, relayClaim, ServerError, serverErrorKey } from '../lib/server';
@@ -55,11 +56,14 @@ let secret: Secret | null = null;
 let claimed: { id: number; amount: bigint; to: string; txHash: string; selfFee?: bigint } | null = null;
 let pickerDraft = emptyPickerDraft();
 
-const SS_PREFIX = 'flick.claim.';
+// Keep old Onyx sessions separate even when both realms have the same ID.
+function sessionKey(id: number): string {
+  return (cfg().chainId === 'gnoland-1' ? 'flick.claim.gnoland-1.' : 'flick.claim.') + id;
+}
 
 function saveSecret(id: number, seedHex: string): void {
   try {
-    sessionStorage.setItem(SS_PREFIX + id, JSON.stringify({ seedHex, at: Date.now() }));
+    sessionStorage.setItem(sessionKey(id), JSON.stringify({ seedHex, at: Date.now() }));
   } catch {
     /* storage unavailable: memory only */
   }
@@ -91,7 +95,7 @@ function claimWatch(): { windowMs: number; everyMs: number } {
 /** Remembers where a claim from this tab went, so a reload after a lost answer can say so. */
 function markTried(id: number, seedHex: string, to: string): void {
   try {
-    sessionStorage.setItem(SS_PREFIX + id, JSON.stringify({ seedHex, at: Date.now(), tried: to }));
+    sessionStorage.setItem(sessionKey(id), JSON.stringify({ seedHex, at: Date.now(), tried: to }));
   } catch {
     /* storage unavailable: memory only */
   }
@@ -99,7 +103,7 @@ function markTried(id: number, seedHex: string, to: string): void {
 
 function dropSecret(id: number): void {
   try {
-    sessionStorage.removeItem(SS_PREFIX + id);
+    sessionStorage.removeItem(sessionKey(id));
   } catch {
     /* ignore */
   }
@@ -109,7 +113,7 @@ function dropSecret(id: number): void {
  * may both display /c, but Back must never substitute the more recent one. */
 function restoreSecret(id: number): Secret | null {
   try {
-    const v = JSON.parse(sessionStorage.getItem(SS_PREFIX + id) ?? 'null') as { seedHex?: unknown; tried?: unknown } | null;
+    const v = JSON.parse(sessionStorage.getItem(sessionKey(id)) ?? 'null') as { seedHex?: unknown; tried?: unknown } | null;
     if (!v || typeof v.seedHex !== 'string') return null;
     const tried = typeof v.tried === 'string' && isAddress(v.tried) ? v.tried : undefined;
     return { id, seedHex: v.seedHex, pubKeyHex: pubKeyFromSeed(v.seedHex), tried };
@@ -124,7 +128,7 @@ function captureFragment(): void {
   // Remove the secret from the address bar and the current history entry right
   // away. (The browser may still keep the original URL in its history
   // database; on a shared computer, claim at once or clear that history.)
-  history.replaceState(f ? { flickClaimId: f.id } : null, '', '/c');
+  history.replaceState(f ? { flickClaimId: f.id } : null, '', actionPath(cfg().chainId, '/c'));
   if (!f) {
     secret = null;
     return;
@@ -333,7 +337,7 @@ function readyView(ctx: PageCtx, root: HTMLElement, s: Secret, env: Envelope): H
       claimBtn.classList.replace('btn-secondary', 'btn-primary');
       claimBtn.classList.add('btn-lg');
     },
-    mobileHelp: { link: () => claimUrl(location.origin, { id: s.id, seedHex: s.seedHex }), expires: env.expires },
+    mobileHelp: { link: () => claimUrl(location.origin, { id: s.id, seedHex: s.seedHex }, cfg().chainId), expires: env.expires },
   });
 
   claimBtn.addEventListener('click', () =>
@@ -482,21 +486,19 @@ function passItOn(): HTMLElement {
 }
 
 function missingView(ctx: PageCtx, hadHash: boolean): HTMLElement {
-  const input = h('input', { type: 'text', class: 'input mono', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: 'https://…/c#…' });
+  const input = h('input', { type: 'text', class: 'input mono', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: 'https://…' + actionPath(cfg().chainId, '/c') + '#…' });
   const f = field({ label: t('claim.missing.pasteLabel'), input, id: fieldId('paste-link') });
   const go = h('button', { type: 'submit', class: 'btn btn-primary' }, t('claim.missing.open'));
   const form = h('form', { class: 'form' }, f.el, go);
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
-    const v = input.value.trim();
-    const i = v.indexOf('#');
-    const fr = parseFragment(i >= 0 ? v.slice(i) : v);
-    if (!fr) {
+    const path = pastedClaimPath(input.value, location.origin, cfg().chainId);
+    if (!path) {
       f.setError(t('claim.missing.invalid'));
       return;
     }
     input.value = '';
-    ctx.navigate(`/c#${fr.id}.${fr.seedHex}`, true);
+    ctx.navigate(path, true);
   });
   return h(
     'div',

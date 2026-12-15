@@ -7,6 +7,10 @@ of `docs/api.md`: `web/NOTES.md`.
 
 ## Flows
 
+The paths below use the Onyx and local format. Mainnet prefixes the four action
+paths with `/mainnet` (for example, `/mainnet/c#<id>.<seed>`). See
+[network migration](operations.md#switching-the-original-site-to-mainnet).
+
 **Send by link** (`/send`): read `Config()` → user enters amount / note / expiry → browser generates a
 random 32-byte ed25519 seed (the *link key*; not a wallet) → local record saved → Adena
 `CreateLink(pubKeyHex, relayFee, expiryHours, memo)` with `amount + relayFee` attached, where relayFee =

@@ -1,3 +1,4 @@
+import { actionPath } from '../lib/action-links';
 import { cfg } from '../env';
 import { t, tn } from '../i18n';
 import { getRealmConfig, payStatus, type RealmConfig } from '../lib/realm';
@@ -48,13 +49,13 @@ const state: { result: Req | null; picker: PickerDraft; amount: string; note: st
  * Builds the /pay link. `amount` is a GNOT decimal string with "." (see NOTES.md),
  * written so that it can never look like a thousands group ("1.1250", not "1.125").
  */
-export function payLink(origin: string, r: { to: string; amount: bigint | null; ref: string; note: string }): string {
+export function payLink(origin: string, r: { to: string; amount: bigint | null; ref: string; note: string }, chainId: string): string {
   const q = new URLSearchParams();
   q.set('to', r.to);
   if (r.amount !== null) q.set('amount', formatGnotInput(r.amount));
   q.set('ref', r.ref);
   if (r.note) q.set('note', r.note);
-  return `${origin}/pay?${q.toString()}`;
+  return `${origin}${actionPath(chainId, '/pay')}?${q.toString()}`;
 }
 
 export default function request(ctx: PageCtx) {
@@ -174,7 +175,7 @@ function formView(ctx: PageCtx, redraw: () => void): HTMLElement {
     noteField.setError(null);
     const ref = randomRef(12);
     const note = noteInput.value.trim();
-    state.result = { to, amount, note, ref, link: payLink(location.origin, { to, amount, ref, note }) };
+    state.result = { to, amount, note, ref, link: payLink(location.origin, { to, amount, ref, note }, cfg().chainId) };
     // "Make another request" starts with the same address, a fresh amount and note.
     state.amount = '';
     state.note = '';

@@ -3,6 +3,11 @@
 Static single-page app for Flick: send GNOT by link, request GNOT, confirm bot sends, link a chat
 account to a receiving address, and manage your Flicks. Built with TypeScript and Vite. Wallet pages run local scripts. New chat links use [Turnstile in a separate API frame](../docs/operations.md).
 
+The table shows local and Onyx paths. On mainnet, use `/mainnet/c`, `/mainnet/pay`,
+`/mainnet/confirm` and `/mainnet/link`. The app and both bots add that prefix when
+creating links. Navigation paths such as `/mine` stay the same.
+See [network migration](../docs/operations.md#switching-the-original-site-to-mainnet).
+
 | Route | What it does |
 | --- | --- |
 | `/` | Landing page with live realm stats (`Stats()`) |

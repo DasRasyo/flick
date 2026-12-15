@@ -2,6 +2,8 @@
 // only sign the claim message of one envelope. Its 32-byte seed lives only in
 // the link fragment (after '#').
 
+import { normalizePath } from '../router';
+import { actionPath, onyxOrigin, originalOrigin, wasOnyxSite } from './action-links';
 import * as ed from '@noble/ed25519';
 import { sha512 } from '@noble/hashes/sha2.js';
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js';
@@ -67,8 +69,30 @@ export function parseFragment(hash: string): LinkFragment | null {
   return null;
 }
 
-export function claimUrl(origin: string, f: LinkFragment): string {
-  return `${origin}/c#${formatFragment(f)}`;
+export function claimUrl(origin: string, f: LinkFragment, chainId: string): string {
+  return `${origin}${actionPath(chainId, '/c')}#${formatFragment(f)}`;
+}
+
+// Never discard the network marker when a user pastes a full link. Old
+// hosted URLs resolve through the same allowlist as a direct visit.
+export function pastedClaimPath(text: string, origin: string, chainId: string): string | null {
+  const raw = text.trim();
+  const i = raw.indexOf('#');
+  const fragment = parseFragment(i >= 0 ? raw.slice(i) : raw);
+  if (!fragment) return null;
+  const hash = '#' + formatFragment(fragment);
+  const path = actionPath(chainId, '/c');
+  if (i <= 0) return chainId === 'gnoland-1' ? null : path + hash;
+  let source: URL;
+  try { source = new URL(raw.slice(0, i)); } catch { return null; }
+  const from = normalizePath(source.pathname);
+  if (source.origin === origin && from === path) return path + hash;
+  if (from !== '/c') return null;
+  if (wasOnyxSite(origin, chainId) && (source.origin === origin || source.origin === onyxOrigin)) {
+    return '/c' + hash; // the router will replace this with the fixed Onyx origin
+  }
+  if (origin === onyxOrigin && chainId === 'onyx-1' && source.origin === originalOrigin) return '/c' + hash;
+  return null;
 }
 
 export interface ClaimParams {

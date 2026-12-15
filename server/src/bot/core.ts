@@ -101,6 +101,7 @@ export type RequestResult =
 
 export interface BotCoreOptions {
   linkGuard?: { service: Attester; check: LinkCheck; turnstile: boolean; configured: boolean; refresh(): void };
+  chainId: string;
   webUrl: string;
   intentTtlSec: number;
   bindTokenTtlSec: number;
@@ -267,6 +268,12 @@ export class BotCore {
     return this.opts.webUrl;
   }
 
+  // Keep in sync with web/src/lib/action-links.ts. General navigation
+  // (home, My Flicks) keeps using webUrl.
+  private get actionBase(): string {
+    return this.opts.chainId === "gnoland-1" ? this.webUrl + "/mainnet" : this.webUrl;
+  }
+
   /** A delayed private-chat handoff must not restart the confirmation clock. */
   confirmationTimeLeft(intent: Intent): string {
     const seconds = Math.max(0, intent.createdAt + this.opts.intentTtlSec - this.nowSec());
@@ -281,7 +288,7 @@ export class BotCore {
 
   /** The intent id is in the fragment, so it never reaches hosting or CDN logs. */
   confirmUrl(intentId: string): string {
-    return `${this.opts.webUrl}/confirm#i=${intentId}`;
+    return `${this.actionBase}/confirm#i=${intentId}`;
   }
 
   /** gnoweb page of the realm ("" when unknown). */
@@ -881,12 +888,12 @@ export class BotCore {
     if (!this.tokens) return null;
     const { token } = this.tokens.issue(this.handleOf(platform, userId), this.nowSec());
     // `p` tells the web page which platform the copy should name.
-    return `${this.opts.webUrl}/link#t=${token}&p=${platform}`;
+    return `${this.actionBase}/link#t=${token}&p=${platform}`;
   }
 
   /** Page where the currently bound wallet can move the receiving address (Rebind). */
   rebindUrl(handle: string): string {
-    return `${this.opts.webUrl}/link#rebind=${encodeURIComponent(handle)}`;
+    return `${this.actionBase}/link#rebind=${encodeURIComponent(handle)}`;
   }
 
   /** Someone pressed "Claim" under an announcement. */
@@ -1216,6 +1223,6 @@ export class BotCore {
     q.set("amount", formatGnotInput(amt.ugnot)); // like the web: "1.1250", never "1.125"
     q.set("ref", randomBytes(9).toString("base64url")); // 12 chars of [A-Za-z0-9_-]
     if (memo) q.set("note", memo);
-    return { ok: true, url: `${this.opts.webUrl}/pay?${q.toString()}`, amount: amt.ugnot, address };
+    return { ok: true, url: `${this.actionBase}/pay?${q.toString()}`, amount: amt.ugnot, address };
   }
 }

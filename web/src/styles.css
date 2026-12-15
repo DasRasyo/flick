@@ -345,6 +345,7 @@ code,
 /* ---------- page parts ---------- */
 
 .page,
+.page-network,
 .home,
 .result {
   max-width: 640px;
@@ -353,6 +354,10 @@ code,
 
 .home {
   max-width: none;
+}
+
+.page-network {
+  margin-bottom: 12px;
 }
 
 .page-head {

@@ -103,7 +103,7 @@ export default function confirm(ctx: PageCtx) {
   ctx.setTitle(t('confirm.title'));
   const { id, fromQuery } = parseConfirmId(ctx.url.hash, ctx.url.search);
   // Move a legacy ?i= id into the fragment (also what "share this page" copies).
-  if (fromQuery && isIntentId(id)) history.replaceState(null, '', `/confirm#i=${id}`);
+  if (fromQuery && isIntentId(id)) history.replaceState(null, '', `${ctx.url.pathname}#i=${id}`);
   const root = h('div', { class: 'page page-confirm' });
   if (!isIntentId(id)) {
     mount(root, pageHead(t('confirm.bad.title'), t('confirm.bad.text')));

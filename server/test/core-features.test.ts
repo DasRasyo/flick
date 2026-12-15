@@ -413,7 +413,7 @@ describe("announcement tracking", () => {
     env = makeCore();
     const store = env.store;
     const core = new BotCore(store, env.chain, env.tx, env.tokens, {
-      webUrl: WEB, intentTtlSec: 900, bindTokenTtlSec: 600, events: env.events, fateScanBudget: 4, now: () => env.clock.t,
+      chainId: "dev", webUrl: WEB, intentTtlSec: 900, bindTokenTtlSec: 600, events: env.events, fateScanBudget: 4, now: () => env.clock.t,
     });
     env.core = core;
     const { intent, edits } = await announcedWaiting(); // open at 100
@@ -430,7 +430,7 @@ describe("announcement tracking", () => {
   it("a failing envelope query skips only that envelope, and all open fates are checked in turn", async () => {
     env = makeCore();
     const core = new BotCore(env.store, env.chain, env.tx, env.tokens, {
-      webUrl: WEB, intentTtlSec: 900, bindTokenTtlSec: 600, events: env.events, fatePageSize: 2, now: () => env.clock.t,
+      chainId: "dev", webUrl: WEB, intentTtlSec: 900, bindTokenTtlSec: 600, events: env.events, fatePageSize: 2, now: () => env.clock.t,
     });
     env.core = core;
     const announced = [];
@@ -524,7 +524,7 @@ describe("intent view, links, stats, request", () => {
   it("builds gnoweb proof links", () => {
     const store = new BotStore(":memory:");
     const core = new BotCore(store, new FakeChain(), new FakeTx(), new BindTokens(SECRET), {
-      webUrl: WEB, intentTtlSec: 900, bindTokenTtlSec: 600, gnowebUrl: "https://gno.land", realmPath: "gno.land/r/g1abc/flick",
+      chainId: "dev", webUrl: WEB, intentTtlSec: 900, bindTokenTtlSec: 600, gnowebUrl: "https://gno.land", realmPath: "gno.land/r/g1abc/flick",
     });
     expect(core.realmUrl()).toBe("https://gno.land/r/g1abc/flick");
     expect(core.proofUrl({ direct: false, envelopeId: 12 })).toBe("https://gno.land/r/g1abc/flick:e/12");
@@ -816,4 +816,25 @@ describe("expiry nudge language", () => {
       ["222", "5 GNOT is waiting for you. Use /claim within about 1 hour. After that, the sender can get a refund."],
     ]);
   });
+});
+
+describe("network-specific bot URLs", () => {
+  for (const platform of ["discord", "telegram"] as const) {
+    it.each([["gnoland-1", "/mainnet"], ["onyx-1", ""]])(`${platform} actions on %s`, async (chainId, prefix) => {
+      env = makeCore({ chainId });
+      const base = WEB + prefix;
+      const handle = platform + ":222";
+      expect(env.core.webUrl).toBe(WEB);
+      expect(env.core.confirmUrl("abc")).toBe(base + "/confirm#i=abc");
+      const bind = new URL(env.core.bindLink(platform, "222")!);
+      expect(bind.origin + bind.pathname).toBe(base + "/link");
+      expect(bind.search).toBe("");
+      expect(bind.hash).toMatch(/^#t=.+&p=/);
+      expect(env.core.rebindUrl(handle)).toBe(base + "/link#rebind=" + encodeURIComponent(handle));
+      env.chain.bindings.set(handle, ADDR_BOB);
+      const request = await env.core.requestLink(platform, "222", "5", "lunch");
+      if (!request.ok) throw new Error(request.error);
+      expect(new URL(request.url).pathname).toBe(prefix + "/pay");
+    });
+  }
 });

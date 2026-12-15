@@ -90,6 +90,30 @@ Record the relayer and active attester balances at the start and end of the same
 
 For each wallet, net spend equals opening balance plus top-ups minus withdrawals minus closing balance. This already reflects relay fees received. Track hosting and other off-chain costs separately. A testnet balance change measures token use and cannot establish mainnet profitability.
 
+## Switching the original site to mainnet
+
+The original site issued Onyx links without a network marker. On `gnoland-1`
+the web app and bots generate `/mainnet/pay`, `/mainnet/c`, `/mainnet/confirm`
+and `/mainnet/link`. Keep `WEB_URL` at the site origin. Both chat bots share
+the same URL builder. Use matching versions of the web and server builds.
+
+1. Keep the Onyx web and API on their dedicated hosts. Before switching the
+   original site, build the web app and run `node e2e/network-links.cjs` from
+   `web/`. It serves the built files locally with two simulated network configs.
+2. When mainnet is ready, replace the temporary site-wide redirect at
+   `flick.conqueror.dev` with the mainnet SPA. Serve the SPA for both path
+   formats, preserving the query string. Keep the mainnet API separate.
+   Refresh any cached HTML and config. Avoid logging query strings.
+3. Use fictitious links to check routing. On the original host, unprefixed
+   action links go to `https://flick-onyx.conqueror.dev` before wallet setup.
+   Query fields on payment requests and fragments on private links survive
+   the redirect. Old bot tokens still expire normally. Mainnet actions stay
+   on the original host. Other mainnet deployments reject unprefixed actions.
+4. Check `/mine` in the original browser profile. Older saved Onyx links with
+   an ID and the same realm path appear separately with an unknown status.
+   Copy and QR use the dedicated Onyx site. The browser does not move saved
+   keys to the new origin. Check status and manage pending transfers on Onyx.
+
 ## Release checklist
 
 1. Run `scripts/review.sh` in a clean checkout with dependencies installed. Record the revision, environment, outcome and any exceptions. The tests exercise expected controls using local fixtures, a disposable chain and a mocked Cloudflare response.

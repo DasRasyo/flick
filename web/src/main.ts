@@ -1,4 +1,5 @@
 import './styles.css';
+import { resolveRoute } from './lib/action-links';
 import { cfg, initEnv } from './env';
 import { t } from './i18n';
 import { loadConfig, gnowebRealmUrl } from './lib/config';
@@ -47,6 +48,7 @@ const footer = h('footer', { class: 'site-footer' });
 
 let current: AbortController | null = null;
 let renderSeq = 0;
+let ready = false;
 
 function renderShell(): void {
   const path = normalizePath(location.pathname);
@@ -115,9 +117,16 @@ function renderShell(): void {
 }
 
 async function render(): Promise<void> {
+  if (!ready) return;
   const seq = ++renderSeq;
-  const path = normalizePath(location.pathname);
   current?.abort();
+  const url = new URL(location.href);
+  const target = resolveRoute(url, cfg().chainId);
+  if ('redirect' in target) {
+    location.replace(target.redirect);
+    return;
+  }
+  const { path } = target;
   const abort = new AbortController();
   current = abort;
   renderShell();
@@ -130,9 +139,9 @@ async function render(): Promise<void> {
     mount(main, h('div', { class: 'card' }, h('p', null, t('common.loadFailed'))));
     return;
   }
-  if (seq !== renderSeq) return;
+  if (seq !== renderSeq || url.href !== location.href) return;
   const ctx: PageCtx = {
-    url: new URL(location.href),
+    url,
     signal: abort.signal,
     navigate: (p, replace) => go(p, replace),
     setTitle: (title) => {
@@ -146,7 +155,11 @@ async function render(): Promise<void> {
     content = h('div', { class: 'card' }, h('p', { role: 'alert' }, t('common.unexpected', { why: e instanceof Error ? e.message : String(e) })));
   }
   if (seq !== renderSeq) return;
-  mount(main, content);
+  const network = cfg().network;
+  const badge = network !== 'dev' && path !== '/'
+    ? h('div', { class: 'page-network' }, h('span', { class: 'net-badge net-' + network }, t(`net.${network}`)))
+    : null;
+  mount(main, badge, content);
   window.scrollTo(0, 0);
   const h1 = main.querySelector<HTMLElement>('h1');
   // Move focus for screen readers on in-app navigation, not on first load.
@@ -190,7 +203,14 @@ async function boot(): Promise<void> {
   initAnnouncer();
   renderShell();
   try {
-    initEnv(await loadConfig());
+    const config = await loadConfig();
+    const target = resolveRoute(new URL(location.href), config.chainId);
+    if ('redirect' in target) {
+      location.replace(target.redirect);
+      return;
+    }
+    initEnv(config);
+    ready = true;
   } catch (e) {
     mount(
       main,

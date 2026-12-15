@@ -99,6 +99,7 @@ async function main() {
         service, check: linkCheck, turnstile: !!cfg.turnstile, configured: cfg.linkingConfigured,
         refresh: () => { void monitor?.poll(); },
       } : undefined,
+      chainId: cfg.chainId,
       webUrl: cfg.webUrl,
       intentTtlSec: cfg.intentTtlSec,
       bindTokenTtlSec: cfg.bindTokenTtlSec,

@@ -13,7 +13,7 @@ const TO = 'g1z2plytve3346nrmxpp3sstwy3a64zqfgm3sjsg';
 
 describe('request / pay links', () => {
   it('round-trips a request link', () => {
-    const link = payLink('https://flick.example', { to: TO, amount: 2_500_000n, ref: 'abcDEF123456', note: 'Pizza & co' });
+    const link = payLink('https://flick.example', { to: TO, amount: 2_500_000n, ref: 'abcDEF123456', note: 'Pizza & co' }, 'onyx-1');
     expect(link).toBe(`https://flick.example/pay?to=${TO}&amount=2.5&ref=abcDEF123456&note=Pizza+%26+co`);
     const p = parsePayParams(new URL(link).searchParams);
     expect(p).toEqual({ to: TO, amount: 2_500_000n, ref: 'abcDEF123456', note: 'Pizza & co' });
@@ -82,7 +82,7 @@ describe('intent handles', () => {
 
 describe('pay: amounts in links and what is left to pay', () => {
   it('writes 3-decimal amounts unambiguously and rejects ambiguous ones', () => {
-    const link = payLink('https://flick.example', { to: TO, amount: 1_125_000n, ref: 'r1', note: '' });
+    const link = payLink('https://flick.example', { to: TO, amount: 1_125_000n, ref: 'r1', note: '' }, 'onyx-1');
     expect(link).toContain('amount=1.1250');
     expect(parsePayParams(new URL(link).searchParams)!.amount).toBe(1_125_000n);
     expect(parsePayParams(new URLSearchParams(`to=${TO}&ref=r&amount=1,000`))).toBeNull();
