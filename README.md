@@ -2,7 +2,7 @@
 
 **The social payment layer for Gno.land.**
 
-[**Try Flick on Onyx**](https://flick-onyx.conqueror.dev/) · [**Watch the demo (3:40)**](https://youtu.be/1OnR4pGwnII) · [Run locally](#try-it-locally) · [Architecture](docs/architecture.md)
+[**Open Flick on Mainnet**](https://flick.conqueror.dev/) · [**Try the Onyx testnet**](https://flick-onyx.conqueror.dev/) · [Watch the Onyx demo (3:40)](https://youtu.be/1OnR4pGwnII) · [Run locally](#try-it-locally) · [Architecture](docs/architecture.md)
 
 Tip a creator on Telegram, reward a contributor on Discord or pay a friend with a private link. To get paid, set an amount and share a payment request.
 
@@ -12,12 +12,14 @@ A username, a message or a private link is all it takes to get started. Your fri
 
 ## Deployments
 
-| Network | Realm status | Realm |
-| --- | --- | --- |
-| Onyx Testnet | 🟢 Live | [View on Gno.land](https://onyx.testnets.gno.land/r/g1m9trj8c4uh0x2nqacdnsqjja73vzma23z9g9ku/flick) |
-| Gno.land Mainnet | 🟡 Pending deployment | Coming soon |
+Flick is live on both networks. **Mainnet uses real GNOT.** To follow the demo with test GNOT, open the Onyx app and select Onyx in Adena on your computer.
 
-The live app and video use Onyx test GNOT. To send a payment, select Onyx in Adena on your computer.
+| Network | Web app | Realm | Telegram | Discord |
+| --- | --- | --- | --- | --- |
+| Mainnet (`gnoland-1`) | [Open Mainnet](https://flick.conqueror.dev/) | [Mainnet realm](https://gno.land/r/g1m9trj8c4uh0x2nqacdnsqjja73vzma23z9g9ku/flick) | [@FlickGNOTBot](https://t.me/FlickGNOTBot) | [Add Mainnet bot](https://discord.com/oauth2/authorize?client_id=1582359367963902056&scope=bot+applications.commands&permissions=19520) |
+| Onyx testnet (`onyx-1`) | [Open Onyx](https://flick-onyx.conqueror.dev/) | [Onyx realm](https://onyx.testnets.gno.land/r/g1m9trj8c4uh0x2nqacdnsqjja73vzma23z9g9ku/flick) | [@FlickOnyxBot](https://t.me/FlickOnyxBot) | [Add Onyx bot](https://discord.com/oauth2/authorize?client_id=1581708504949985342&permissions=85056&integration_type=0&scope=bot%20applications.commands) |
+
+**Follow the demo without a wallet.** In the [Onyx video](https://youtu.be/1OnR4pGwnII), two demo accounts show how a first payment works. The realm [held 50 test GNOT](https://rpc.onyx-1.gno.aviaone.com/tx?hash=0xe6c6b268851e9ae811cfd13227434e358f7cd124f51ee04add041c35f1cb8a38) until Alex [linked a wallet and received all 50](https://rpc.onyx-1.gno.aviaone.com/tx?hash=0xf7836078845fe54e6b4b11f276bd7cdc06558316b3f6b1897d3ed3bcf16205d4). The [next 5 test GNOT](https://rpc.onyx-1.gno.aviaone.com/tx?hash=0xfde26b161ec7b90949728f72e476966fb8940e679c394d12b6110fd4e1f1f805) went straight to the same address.
 
 ![Flick: send GNOT by link or by tagging someone on Discord or Telegram](web/public/og.png)
 
@@ -33,7 +35,9 @@ You can send GNOT before you know the recipient’s address. They choose where t
 
 **Adding Flick to Telegram.** Add the bot as a regular member. No admin rights are needed. Telegram sends group messages to Flick so it can identify the person you reply to. Flick ignores unrelated messages and does not store them. Group admins can check message access in the member list. Self-hosting? Follow the [Telegram setup guide](server/README.md#telegram).
 
-If Flick can’t identify the recipient, reply to a **new message** they sent after Flick joined. Alternatively, ask them to send `/stats` in the group and reply to **their command** with `/flick 5`. Check the recipient in the private confirmation before approving.
+If both bots are in a Telegram group, reply with `/flick@FlickOnyxBot 5` for test GNOT or `/flick@FlickGNOTBot 5` for real GNOT. Check the recipient, amount and network before approving.
+
+If Flick can’t identify the recipient, reply to a **new message** they sent after Flick joined. Alternatively, ask them to send `/stats@FlickOnyxBot` on Onyx or `/stats@FlickGNOTBot` on Mainnet and reply to **their command** with the corresponding payment command.
 
 If you type `1.000` or `1,000`, Flick asks which amount you mean. You can review the choice before signing.
 
@@ -125,7 +129,7 @@ Claims, deliveries and refunds are open to anyone, so funds stay claimable and r
 
 ## Roadmap
 
-- **Mainnet launch.** Deploy Flick on Gno.land mainnet, verify payments end to end and monitor relay balances and delivery times.
+- **Mainnet operations.** Monitor relayer and attester balances, storage deposits and delivery times as more people link their accounts.
 - **Flick Balance (planned for 2.0).** An optional GNOT balance shared across Discord and Telegram would let you set spending limits, confirm each tip in chat and withdraw available funds to your wallet at any time. We plan to test it on Onyx in a separate Gno realm before releasing it on mainnet.
 - **X integration.** We’re exploring a way to tip the author of a helpful post. You could tag the Flick bot in a reply, enter an amount and confirm the tip from your Flick Balance.
 - **Group gifts.** Explore ways for several people to contribute to a single gift.
